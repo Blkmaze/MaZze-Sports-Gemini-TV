@@ -69,21 +69,21 @@ fun ChannelsScreen(
             }
             "NCAAW" -> {
                 list = list.filter { ch ->
-                    val name = ch.name.lowercase(Locale.ROOT)
-                    val grp = ch.groupTitle.lowercase(Locale.ROOT)
+                    val name = ChannelMatchingHelper.normalizeChannelName(ch.name)
+                    val grp = ChannelMatchingHelper.normalizeChannelName(ch.groupTitle)
                     name.contains("ncaaw") || name.contains("wbb") || name.contains("women") ||
                             name.contains("espn w") || name.contains("espnw") ||
                             grp.contains("ncaaw") || grp.contains("women") ||
                             name.contains("sec network") || name.contains("acc network") ||
                             name.contains("big ten") || name.contains("btn") ||
-                            name.contains("espnu") || name.contains("espn2") ||
-                            name.contains("cbs sports") || name.contains("fs1") || name.contains("fs2")
+                            name.contains("espnu") || name.contains("espn 2") ||
+                            name.contains("cbs sports") || name.contains("fs 1") || name.contains("fs 2")
                 }
             }
             "NCAA" -> {
                 list = list.filter { ch ->
-                    val name = ch.name.lowercase(Locale.ROOT)
-                    val grp = ch.groupTitle.lowercase(Locale.ROOT)
+                    val name = ChannelMatchingHelper.normalizeChannelName(ch.name)
+                    val grp = ChannelMatchingHelper.normalizeChannelName(ch.groupTitle)
                     name.contains("ncaa") || name.contains("college") ||
                             grp.contains("ncaa") || grp.contains("college") ||
                             name.contains("sec network") || name.contains("acc network") ||
@@ -93,8 +93,8 @@ fun ChannelsScreen(
             }
             "ESPN" -> {
                 list = list.filter { ch ->
-                    val name = ch.name.lowercase(Locale.ROOT)
-                    val grp = ch.groupTitle.lowercase(Locale.ROOT)
+                    val name = ChannelMatchingHelper.normalizeChannelName(ch.name)
+                    val grp = ChannelMatchingHelper.normalizeChannelName(ch.groupTitle)
                     name.contains("espn") || grp.contains("espn") ||
                             name.contains("sec") || name.contains("acc")
                 }
@@ -107,23 +107,10 @@ fun ChannelsScreen(
             }
         }
 
-        // 2. Search query filter
+        // 2. Search query filter (normalized playlist names + affiliates + exclusions)
         if (localSearchQuery.isNotBlank()) {
-            val q = localSearchQuery.trim().lowercase(Locale.ROOT)
-            val queryAliases = ChannelMatchingHelper.getAliasesForName(localSearchQuery)
-            val tokens = (listOf(q) + queryAliases + q.split(" ", "-", "/"))
-                .filter { it.length > 2 }
-                .distinct()
-
             list = list.filter { ch ->
-                val name = ch.name.lowercase(Locale.ROOT)
-                val grp = ch.groupTitle.lowercase(Locale.ROOT)
-
-                if (name.contains(q) || grp.contains(q)) return@filter true
-
-                tokens.any { token ->
-                    name.contains(token) || grp.contains(token)
-                }
+                ChannelMatchingHelper.matchesSearchQuery(ch, localSearchQuery)
             }
         }
 

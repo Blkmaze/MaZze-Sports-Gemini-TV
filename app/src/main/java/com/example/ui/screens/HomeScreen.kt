@@ -42,7 +42,8 @@ import kotlinx.coroutines.delay
 data class GameActionMenuData(
     val title: String,
     val candidates: List<Channel>,
-    val network: String
+    val network: String,
+    val matchReportLine: String = ""
 )
 
 data class TeamNoGameDialogData(
@@ -94,11 +95,12 @@ fun HomeScreen(
         )
 
         if (matchedGame != null) {
-            val candidates = ChannelMatchingHelper.findCandidatesForGame(matchedGame, channels)
+            val report = ChannelMatchingHelper.findMatchReportForGame(matchedGame, channels)
             selectedGameActionMenu = GameActionMenuData(
                 title = "${matchedGame.awayTeam.displayName} @ ${matchedGame.homeTeam.displayName}",
-                candidates = candidates,
-                network = matchedGame.network
+                candidates = report.candidates,
+                network = matchedGame.network,
+                matchReportLine = report.toSummaryLine()
             )
         } else {
             teamNoGameDialog = TeamNoGameDialogData(
@@ -377,11 +379,12 @@ fun HomeScreen(
                         HotGameCard(
                             game = game,
                             onClick = {
-                                val candidates = ChannelMatchingHelper.findCandidatesForGame(game, channels)
+                                val report = ChannelMatchingHelper.findMatchReportForGame(game, channels)
                                 selectedGameActionMenu = GameActionMenuData(
                                     title = "${game.awayTeam.displayName} @ ${game.homeTeam.displayName}",
-                                    candidates = candidates,
-                                    network = game.network
+                                    candidates = report.candidates,
+                                    network = game.network,
+                                    matchReportLine = report.toSummaryLine()
                                 )
                             }
                         )
@@ -482,11 +485,12 @@ fun HomeScreen(
                             spoilerFree = spoilerFree,
                             isSpoilerRevealed = revealedGameIds.contains(game.id),
                             onClick = {
-                                val candidates = ChannelMatchingHelper.findCandidatesForGame(game, channels)
+                                val report = ChannelMatchingHelper.findMatchReportForGame(game, channels)
                                 selectedGameActionMenu = GameActionMenuData(
                                     title = "${game.awayTeam.displayName} @ ${game.homeTeam.displayName}",
-                                    candidates = candidates,
-                                    network = game.network
+                                    candidates = report.candidates,
+                                    network = game.network,
+                                    matchReportLine = report.toSummaryLine()
                                 )
                             },
                             onToggleSpoiler = { onToggleSpoiler(game.id) }
@@ -515,11 +519,12 @@ fun HomeScreen(
                 NcaaGameRow(
                     game = ncaaGame,
                     onClick = {
-                        val candidates = ChannelMatchingHelper.findCandidatesForNcaaGame(ncaaGame, channels)
+                        val report = ChannelMatchingHelper.findMatchReportForNcaaGame(ncaaGame, channels)
                         selectedGameActionMenu = GameActionMenuData(
                             title = "${ncaaGame.awayTeam.displayName} @ ${ncaaGame.homeTeam.displayName}",
-                            candidates = candidates,
-                            network = ncaaGame.network
+                            candidates = report.candidates,
+                            network = ncaaGame.network,
+                            matchReportLine = report.toSummaryLine()
                         )
                     },
                     modifier = Modifier.padding(vertical = 4.dp)
@@ -667,6 +672,27 @@ fun HomeScreen(
                             },
                             modifier = Modifier.fillMaxWidth()
                         )
+                        Spacer(modifier = Modifier.height(10.dp))
+                    }
+
+                    if (menuData.matchReportLine.isNotBlank()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(TvDarkBackground.copy(alpha = 0.7f))
+                                .border(1.dp, Color(0xFF283344), RoundedCornerShape(8.dp))
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = menuData.matchReportLine,
+                                color = TvTextMuted,
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                         Spacer(modifier = Modifier.height(10.dp))
                     }
 
