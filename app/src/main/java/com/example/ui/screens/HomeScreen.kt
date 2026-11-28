@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.example.api.ChannelMatchReport
 import com.example.api.ChannelMatchingHelper
 import com.example.model.ApTeamRank
 import com.example.model.Channel
@@ -37,13 +38,17 @@ import com.example.model.NcaaGame
 import com.example.player.TvStreamPlayer
 import com.example.ui.components.*
 import com.example.ui.theme.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class GameActionMenuData(
+    val cacheKey: String,
     val title: String,
-    val candidates: List<Channel>,
     val network: String,
-    val matchReportLine: String = ""
+    val game: Game? = null,
+    val ncaaGame: NcaaGame? = null
 )
 
 data class TeamNoGameDialogData(
@@ -80,34 +85,67 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     var selectedGameActionMenu by remember { mutableStateOf<GameActionMenuData?>(null) }
     var teamNoGameDialog by remember { mutableStateOf<TeamNoGameDialogData?>(null) }
 
-    fun handleTeamCardClick(team: ApTeamRank, isWomens: Boolean) {
-        val pool = (games + hotThisWeekGames + weekGames).distinctBy {
-            it.id.ifBlank { "${it.league}-${it.homeTeam.displayName}-${it.awayTeam.displayName}-${it.startTime}" }
+    // Precompute normalized playlist index once on Dispatchers.Default whenever playlist changes
+    LaunchedEffect(channels) {
+        if (channels.isNotEmpty()) {
+            ChannelMatchingHelper.warmPlaylistCache(channels)
         }
-        val matchedGame = ChannelMatchingHelper.findGameForTeam(
-            team = team,
-            isWomens = isWomens,
-            allGames = pool,
-            ncaaGames = ncaaFootballData.games
-        )
+    }
 
-        if (matchedGame != null) {
-            val report = ChannelMatchingHelper.findMatchReportForGame(matchedGame, channels)
-            selectedGameActionMenu = GameActionMenuData(
-                title = "${matchedGame.awayTeam.displayName} @ ${matchedGame.homeTeam.displayName}",
-                candidates = report.candidates,
-                network = matchedGame.network,
-                matchReportLine = report.toSummaryLine()
-            )
-        } else {
-            teamNoGameDialog = TeamNoGameDialogData(
-                team = team,
-                isWomens = isWomens,
-                matchedGame = null
-            )
+    // Per-playlist cache of computed game match reports so reopening a game reuses its result immediately
+    val matchReportCache = remember(channels) { mutableMapOf<String, ChannelMatchReport>() }
+
+    fun openGameMenuForGame(game: Game) {
+        val key = "game:${game.id.ifBlank { "${game.league}-${game.awayTeam.displayName}-${game.homeTeam.displayName}-${game.network}" }}"
+        selectedGameActionMenu = GameActionMenuData(
+            cacheKey = key,
+            title = "${game.awayTeam.displayName} @ ${game.homeTeam.displayName}",
+            network = game.network,
+            game = game
+        )
+    }
+
+    fun openGameMenuForNcaaGame(ncaaGame: NcaaGame) {
+        val key = "ncaa:${ncaaGame.id.ifBlank { "${ncaaGame.awayTeam.displayName}-${ncaaGame.homeTeam.displayName}-${ncaaGame.network}" }}"
+        selectedGameActionMenu = GameActionMenuData(
+            cacheKey = key,
+            title = "${ncaaGame.awayTeam.displayName} @ ${ncaaGame.homeTeam.displayName}",
+            network = ncaaGame.network,
+            ncaaGame = ncaaGame
+        )
+    }
+
+    fun handleTeamCardClick(team: ApTeamRank, isWomens: Boolean) {
+        coroutineScope.launch {
+            val matchedGame = withContext(Dispatchers.Default) {
+                try {
+                    val pool = (games + hotThisWeekGames + weekGames).distinctBy {
+                        it.id.ifBlank { "${it.league}-${it.homeTeam.displayName}-${it.awayTeam.displayName}-${it.startTime}" }
+                    }
+                    ChannelMatchingHelper.findGameForTeam(
+                        team = team,
+                        isWomens = isWomens,
+                        allGames = pool,
+                        ncaaGames = ncaaFootballData.games
+                    )
+                } catch (_: Throwable) {
+                    null
+                }
+            }
+
+            if (matchedGame != null) {
+                openGameMenuForGame(matchedGame)
+            } else {
+                teamNoGameDialog = TeamNoGameDialogData(
+                    team = team,
+                    isWomens = isWomens,
+                    matchedGame = null
+                )
+            }
         }
     }
     val appVersionLabel = remember {
@@ -378,15 +416,7 @@ fun HomeScreen(
                     ) { game ->
                         HotGameCard(
                             game = game,
-                            onClick = {
-                                val report = ChannelMatchingHelper.findMatchReportForGame(game, channels)
-                                selectedGameActionMenu = GameActionMenuData(
-                                    title = "${game.awayTeam.displayName} @ ${game.homeTeam.displayName}",
-                                    candidates = report.candidates,
-                                    network = game.network,
-                                    matchReportLine = report.toSummaryLine()
-                                )
-                            }
+                            onClick = { openGameMenuForGame(game) }
                         )
                     }
                 }
@@ -484,15 +514,7 @@ fun HomeScreen(
                             game = game,
                             spoilerFree = spoilerFree,
                             isSpoilerRevealed = revealedGameIds.contains(game.id),
-                            onClick = {
-                                val report = ChannelMatchingHelper.findMatchReportForGame(game, channels)
-                                selectedGameActionMenu = GameActionMenuData(
-                                    title = "${game.awayTeam.displayName} @ ${game.homeTeam.displayName}",
-                                    candidates = report.candidates,
-                                    network = game.network,
-                                    matchReportLine = report.toSummaryLine()
-                                )
-                            },
+                            onClick = { openGameMenuForGame(game) },
                             onToggleSpoiler = { onToggleSpoiler(game.id) }
                         )
                     }
@@ -518,15 +540,7 @@ fun HomeScreen(
             ) { ncaaGame ->
                 NcaaGameRow(
                     game = ncaaGame,
-                    onClick = {
-                        val report = ChannelMatchingHelper.findMatchReportForNcaaGame(ncaaGame, channels)
-                        selectedGameActionMenu = GameActionMenuData(
-                            title = "${ncaaGame.awayTeam.displayName} @ ${ncaaGame.homeTeam.displayName}",
-                            candidates = report.candidates,
-                            network = ncaaGame.network,
-                            matchReportLine = report.toSummaryLine()
-                        )
-                    },
+                    onClick = { openGameMenuForNcaaGame(ncaaGame) },
                     modifier = Modifier.padding(vertical = 4.dp)
                 )
             }
@@ -535,6 +549,46 @@ fun HomeScreen(
 
     // Game Action Dialog (Fullscreen, Add to Multiview, Search channels)
     selectedGameActionMenu?.let { menuData ->
+        val cachedInitialReport = remember(menuData.cacheKey, channels) {
+            matchReportCache[menuData.cacheKey]
+        }
+        val matchState by produceState(
+            initialValue = Pair(cachedInitialReport == null, cachedInitialReport),
+            key1 = menuData.cacheKey,
+            key2 = channels
+        ) {
+            val cached = matchReportCache[menuData.cacheKey]
+            if (cached != null) {
+                value = Pair(false, cached)
+                return@produceState
+            }
+            value = Pair(true, null)
+            val computed = try {
+                when {
+                    menuData.game != null ->
+                        ChannelMatchingHelper.findMatchReportForGameAsync(menuData.game, channels)
+                    menuData.ncaaGame != null ->
+                        ChannelMatchingHelper.findMatchReportForNcaaGameAsync(menuData.ncaaGame, channels)
+                    else ->
+                        ChannelMatchReport(menuData.network, channels.size, emptyList())
+                }
+            } catch (_: Throwable) {
+                ChannelMatchReport(menuData.network, channels.size, emptyList())
+            }
+            matchReportCache[menuData.cacheKey] = computed
+            value = Pair(false, computed)
+        }
+
+        val isMatching = matchState.first
+        val report = matchState.second
+        val candidates = report?.candidates ?: emptyList()
+        val topCandidate = candidates.firstOrNull()
+        val matchReportLine = if (isMatching) {
+            "Match Report · Matching channels..."
+        } else {
+            report?.toSummaryLine() ?: ""
+        }
+
         Dialog(onDismissRequest = { selectedGameActionMenu = null }) {
             Box(
                 modifier = Modifier
@@ -560,8 +614,31 @@ fun HomeScreen(
                     }
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    val topCandidate = menuData.candidates.firstOrNull()
-                    if (topCandidate != null) {
+                    if (isMatching) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(TvDarkCard.copy(alpha = 0.65f))
+                                .border(1.dp, TvOrangeFocus.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            CircularProgressIndicator(
+                                color = TvOrangeFocus,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Matching...",
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp
+                            )
+                        }
+                    } else if (topCandidate != null) {
                         TvFocusButton(
                             text = "Watch Live (${topCandidate.name})",
                             icon = Icons.Default.PlayArrow,
@@ -605,13 +682,13 @@ fun HomeScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    if (topCandidate != null) {
+                    if (!isMatching && topCandidate != null) {
                         TvFocusButton(
                             text = "Add to Multiview",
                             icon = Icons.Default.GridView,
                             onClick = {
                                 selectedGameActionMenu = null
-                                val slot = onAddToMultiview(menuData.title, menuData.candidates)
+                                val slot = onAddToMultiview(menuData.title, candidates)
                                 val msg = if (slot >= 0) "Added to Multiview Tile ${slot + 1}" else "Multiview updated"
                                 Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                             },
@@ -636,7 +713,7 @@ fun HomeScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Add to Multiview (No channel)",
+                                text = if (isMatching) "Add to Multiview (Matching...)" else "Add to Multiview (No channel)",
                                 color = TvTextMuted,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 13.sp,
@@ -653,7 +730,7 @@ fun HomeScreen(
                         TvFocusButton(
                             text = "Search ${menuData.network} Channels",
                             icon = Icons.Default.Search,
-                            isPrimary = topCandidate == null,
+                            isPrimary = !isMatching && topCandidate == null,
                             onClick = {
                                 selectedGameActionMenu = null
                                 onFindChannel(menuData.network)
@@ -665,7 +742,7 @@ fun HomeScreen(
                         TvFocusButton(
                             text = "Search Channels for Matchup",
                             icon = Icons.Default.Search,
-                            isPrimary = topCandidate == null,
+                            isPrimary = !isMatching && topCandidate == null,
                             onClick = {
                                 selectedGameActionMenu = null
                                 onFindChannel(menuData.title)
@@ -675,7 +752,7 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.height(10.dp))
                     }
 
-                    if (menuData.matchReportLine.isNotBlank()) {
+                    if (matchReportLine.isNotBlank()) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -685,7 +762,7 @@ fun HomeScreen(
                                 .padding(horizontal = 10.dp, vertical = 8.dp)
                         ) {
                             Text(
-                                text = menuData.matchReportLine,
+                                text = matchReportLine,
                                 color = TvTextMuted,
                                 fontSize = 11.sp,
                                 lineHeight = 14.sp,

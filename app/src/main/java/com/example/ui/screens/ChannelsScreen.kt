@@ -54,75 +54,36 @@ fun ChannelsScreen(
 
     val isFilterActive = localSearchQuery.isNotBlank() || selectedFilterChip != "All"
 
-    val (filteredChannels, isFilterWidened) = remember(channels, selectedFilterChip, localSearchQuery) {
-        if (!isFilterActive) {
-            return@remember Pair(channels, false)
-        }
-
-        var list = channels
-
-        // 1. Category Filter Chip
-        when (selectedFilterChip) {
-            "All" -> { /* no-op */ }
-            "Favorites" -> {
-                list = list.filter { it.isFavorite }
-            }
-            "NCAAW" -> {
-                list = list.filter { ch ->
-                    val name = ChannelMatchingHelper.normalizeChannelName(ch.name)
-                    val grp = ChannelMatchingHelper.normalizeChannelName(ch.groupTitle)
-                    name.contains("ncaaw") || name.contains("wbb") || name.contains("women") ||
-                            name.contains("espn w") || name.contains("espnw") ||
-                            grp.contains("ncaaw") || grp.contains("women") ||
-                            name.contains("sec network") || name.contains("acc network") ||
-                            name.contains("big ten") || name.contains("btn") ||
-                            name.contains("espnu") || name.contains("espn 2") ||
-                            name.contains("cbs sports") || name.contains("fs 1") || name.contains("fs 2")
-                }
-            }
-            "NCAA" -> {
-                list = list.filter { ch ->
-                    val name = ChannelMatchingHelper.normalizeChannelName(ch.name)
-                    val grp = ChannelMatchingHelper.normalizeChannelName(ch.groupTitle)
-                    name.contains("ncaa") || name.contains("college") ||
-                            grp.contains("ncaa") || grp.contains("college") ||
-                            name.contains("sec network") || name.contains("acc network") ||
-                            name.contains("big ten") || name.contains("btn") ||
-                            name.contains("espnu") || name.contains("cbs sports")
-                }
-            }
-            "ESPN" -> {
-                list = list.filter { ch ->
-                    val name = ChannelMatchingHelper.normalizeChannelName(ch.name)
-                    val grp = ChannelMatchingHelper.normalizeChannelName(ch.groupTitle)
-                    name.contains("espn") || grp.contains("espn") ||
-                            name.contains("sec") || name.contains("acc")
-                }
-            }
-            else -> {
-                list = list.filter {
-                    it.name.contains(selectedFilterChip, ignoreCase = true) ||
-                            it.groupTitle.contains(selectedFilterChip, ignoreCase = true)
-                }
-            }
-        }
-
-        // 2. Search query filter (normalized playlist names + affiliates + exclusions)
-        if (localSearchQuery.isNotBlank()) {
-            list = list.filter { ch ->
-                ChannelMatchingHelper.matchesSearchQuery(ch, localSearchQuery)
-            }
-        }
-
-        // 3. Auto-widen an empty filter with a note banner
-        if (list.isEmpty() && channels.isNotEmpty()) {
-            val sportsChannels = channels.filter { it.isSports }
-            val widenedList = if (sportsChannels.isNotEmpty()) sportsChannels else channels
-            Pair(widenedList, true)
-        } else {
-            Pair(list, false)
+    // Warm normalized playlist cache once on Dispatchers.Default when playlist changes
+    LaunchedEffect(channels) {
+        if (channels.isNotEmpty()) {
+            ChannelMatchingHelper.warmPlaylistCache(channels)
         }
     }
+
+    val filterResult by produceState(
+        initialValue = Pair(channels, false),
+        key1 = channels,
+        key2 = selectedFilterChip,
+        key3 = localSearchQuery
+    ) {
+        if (!isFilterActive) {
+            value = Pair(channels, false)
+        } else {
+            value = try {
+                ChannelMatchingHelper.filterChannelsAsync(
+                    channels = channels,
+                    selectedFilterChip = selectedFilterChip,
+                    searchQuery = localSearchQuery
+                )
+            } catch (_: Throwable) {
+                Pair(channels, false)
+            }
+        }
+    }
+
+    val filteredChannels = filterResult.first
+    val isFilterWidened = filterResult.second
 
     Column(
         modifier = modifier
