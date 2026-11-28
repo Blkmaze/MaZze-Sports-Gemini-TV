@@ -1,6 +1,10 @@
 package com.example
 
+import android.content.Context
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -46,8 +50,77 @@ import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
 import java.util.Date
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : ComponentActivity() {
+
+    companion object {
+        private const val TAG = "MainActivity"
+        private val crashHandlerInstalled = AtomicBoolean(false)
+
+        private fun recordCrash(
+            appContext: Context,
+            threadName: String,
+            throwable: Throwable,
+            location: String? = null
+        ) {
+            try {
+                Log.e(TAG, "Recovered/logged error on thread=$threadName${location?.let { " ($it)" } ?: ""}", throwable)
+            } catch (_: Throwable) {
+            }
+            try {
+                val crashFile = File(appContext.filesDir, "last_crash.txt")
+                val sw = StringWriter()
+                val pw = PrintWriter(sw)
+                throwable.printStackTrace(pw)
+                val locLine = if (location != null) "\nLocation: $location" else ""
+                crashFile.writeText("Crash Time: ${Date()}\nThread: $threadName$locLine\n\n$sw")
+            } catch (_: Throwable) {
+            }
+        }
+
+        private fun installSafeCrashHandler(appContext: Context) {
+            if (!crashHandlerInstalled.compareAndSet(false, true)) return
+            val prevHandler = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+                recordCrash(appContext, thread.name, throwable)
+                // Swallow non-fatal background-thread errors so one bad call does not kill the app
+                if (thread !== Looper.getMainLooper().thread && throwable !is OutOfMemoryError) {
+                    return@setDefaultUncaughtExceptionHandler
+                }
+                prevHandler?.uncaughtException(thread, throwable) ?: kotlin.system.exitProcess(1)
+            }
+
+            // Guarded main-looper recovery: log single unexpected main-thread errors without killing the app,
+            // while still delegating on OOM or rapid repeated crashes to avoid infinite crash/ANR loops.
+            Handler(Looper.getMainLooper()).post {
+                val recentCrashTimes = ArrayDeque<Long>()
+                while (true) {
+                    try {
+                        Looper.loop()
+                        break
+                    } catch (t: Throwable) {
+                        recordCrash(appContext, Looper.getMainLooper().thread.name, t, "MainLooper")
+                        if (t is OutOfMemoryError) {
+                            prevHandler?.uncaughtException(Looper.getMainLooper().thread, t)
+                                ?: kotlin.system.exitProcess(1)
+                            break
+                        }
+                        val now = System.currentTimeMillis()
+                        while (recentCrashTimes.isNotEmpty() && now - recentCrashTimes.first() > 3000L) {
+                            recentCrashTimes.removeFirst()
+                        }
+                        recentCrashTimes.addLast(now)
+                        if (recentCrashTimes.size >= 3) {
+                            prevHandler?.uncaughtException(Looper.getMainLooper().thread, t)
+                                ?: kotlin.system.exitProcess(1)
+                            break
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     private val viewModel: TvMainViewModel by viewModels()
     override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
@@ -61,25 +134,20 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-
-        // Global Uncaught Exception Handler: saves stack trace to filesDir/last_crash.txt
-        val prevHandler = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            try {
-                val crashFile = File(filesDir, "last_crash.txt")
-                val sw = StringWriter()
-                val pw = PrintWriter(sw)
-                throwable.printStackTrace(pw)
-                crashFile.writeText("Crash Time: ${Date()}\nThread: ${thread.name}\n\n${sw}")
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-            prevHandler?.uncaughtException(thread, throwable) ?: kotlin.system.exitProcess(1)
+        try {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } catch (_: Throwable) {
+            // Safe ignore on restricted windows/ROMs
         }
 
+        installSafeCrashHandler(applicationContext)
+
         try {
-            enableEdgeToEdge()
+            try {
+                enableEdgeToEdge()
+            } catch (_: Throwable) {
+                // Safe fallback on older Android / TV ROMs
+            }
 
             setContent {
             MyApplicationTheme {
@@ -370,13 +438,7 @@ class MainActivity : ComponentActivity() {
             }
         }
     } catch (t: Throwable) {
-            try {
-                val crashFile = File(filesDir, "last_crash.txt")
-                val sw = StringWriter()
-                val pw = PrintWriter(sw)
-                t.printStackTrace(pw)
-                crashFile.writeText("Crash Time: ${Date()}\nThread: ${Thread.currentThread().name}\nLocation: MainActivity.onCreate\n\n${sw}")
-            } catch (_: Throwable) {}
+            recordCrash(applicationContext, Thread.currentThread().name, t, "MainActivity.onCreate")
             throw t
         }
     }

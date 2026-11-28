@@ -10,6 +10,7 @@ import android.view.SurfaceView
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.OptIn
+import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -73,6 +74,24 @@ private fun extractHttpCode(throwable: Throwable?): Int? {
     return null
 }
 
+private object Api30SurfaceHelper {
+    @RequiresApi(Build.VERSION_CODES.R)
+    fun setFrameRate(surface: Surface, fps: Float) {
+        surface.setFrameRate(fps, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
+    }
+}
+
+private object Api31SurfaceHelper {
+    @RequiresApi(Build.VERSION_CODES.S)
+    fun setFrameRate(surface: Surface, fps: Float) {
+        surface.setFrameRate(
+            fps,
+            Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
+            Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS
+        )
+    }
+}
+
 @OptIn(UnstableApi::class)
 @Composable
 fun TvStreamPlayer(
@@ -131,7 +150,7 @@ fun TvStreamPlayer(
                     repeatMode = Player.REPEAT_MODE_OFF
                     playWhenReady = true
                 }
-        } catch (e: Exception) {
+        } catch (_: Throwable) {
             null
         }
     }
@@ -153,7 +172,7 @@ fun TvStreamPlayer(
         }
     }
 
-    // Smooth motion frame-rate matching helper for Android 11+ (API 30+)
+    // Smooth motion frame-rate matching helper: 3-arg on API 31+, 2-arg on API 30, skip below API 30
     val applySmoothMotion: () -> Unit = {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             try {
@@ -161,15 +180,15 @@ fun TvStreamPlayer(
                 if (fps > 0f) {
                     val surface = (playerViewRef?.videoSurfaceView as? SurfaceView)?.holder?.surface
                     if (surface != null && surface.isValid) {
-                        surface.setFrameRate(
-                            fps,
-                            Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
-                            Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS
-                        )
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            Api31SurfaceHelper.setFrameRate(surface, fps)
+                        } else {
+                            Api30SurfaceHelper.setFrameRate(surface, fps)
+                        }
                     }
                 }
-            } catch (e: Exception) {
-                // Ignore
+            } catch (_: Throwable) {
+                // Ignore unsupported or missing setFrameRate methods on device ROMs
             }
         }
     }
@@ -201,7 +220,7 @@ fun TvStreamPlayer(
                                     }
                                     exoPlayer.prepare()
                                     exoPlayer.play()
-                                } catch (e: Exception) {
+                                } catch (_: Throwable) {
                                     // Ignore
                                 }
                             }
@@ -251,7 +270,7 @@ fun TvStreamPlayer(
             }
             try {
                 exoPlayer.addListener(listener)
-            } catch (e: Exception) {
+            } catch (_: Throwable) {
                 // Ignore
             }
 
@@ -262,7 +281,7 @@ fun TvStreamPlayer(
                         retryJob?.cancel()
                         exoPlayer.stop()
                         exoPlayer.release()
-                    } catch (e: Exception) {
+                    } catch (_: Throwable) {
                         // Ignore
                     }
                 }
@@ -277,7 +296,7 @@ fun TvStreamPlayer(
                     exoPlayer.removeListener(listener)
                     exoPlayer.stop()
                     exoPlayer.release()
-                } catch (e: Exception) {
+                } catch (_: Throwable) {
                     // Ignore
                 }
             }
@@ -291,7 +310,7 @@ fun TvStreamPlayer(
         if (!isReleased && exoPlayer != null) {
             try {
                 exoPlayer.volume = if (isSoundActive) 1.0f else 0.0f
-            } catch (e: Exception) {
+            } catch (_: Throwable) {
                 // Ignore
             }
         }
@@ -315,7 +334,7 @@ fun TvStreamPlayer(
                 exoPlayer.setMediaItem(mediaItem)
                 exoPlayer.prepare()
                 exoPlayer.play()
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 hasError = true
                 errorMessage = e.localizedMessage ?: "Failed to open stream"
                 errorDetail = e.javaClass.simpleName
@@ -324,7 +343,7 @@ fun TvStreamPlayer(
             try {
                 exoPlayer.stop()
                 exoPlayer.clearMediaItems()
-            } catch (e: Exception) {
+            } catch (_: Throwable) {
                 // Ignore
             }
         }
@@ -383,7 +402,7 @@ fun TvStreamPlayer(
                         playerViewRef = this
                         try {
                             if (!isReleased) player = exoPlayer
-                        } catch (e: Exception) {
+                        } catch (_: Throwable) {
                             // Ignore
                         }
                         useController = false
@@ -393,15 +412,19 @@ fun TvStreamPlayer(
                             ViewGroup.LayoutParams.MATCH_PARENT
                         )
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                            (videoSurfaceView as? SurfaceView)?.holder?.addCallback(object : SurfaceHolder.Callback {
-                                override fun surfaceCreated(holder: SurfaceHolder) {
-                                    applySmoothMotion()
-                                }
-                                override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-                                    applySmoothMotion()
-                                }
-                                override fun surfaceDestroyed(holder: SurfaceHolder) {}
-                            })
+                            try {
+                                (videoSurfaceView as? SurfaceView)?.holder?.addCallback(object : SurfaceHolder.Callback {
+                                    override fun surfaceCreated(holder: SurfaceHolder) {
+                                        applySmoothMotion()
+                                    }
+                                    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+                                        applySmoothMotion()
+                                    }
+                                    override fun surfaceDestroyed(holder: SurfaceHolder) {}
+                                })
+                            } catch (_: Throwable) {
+                                // Ignore if surface holder callback is unsupported
+                            }
                         }
                     }
                 },
@@ -411,14 +434,14 @@ fun TvStreamPlayer(
                         if (!isReleased && view.player != exoPlayer) {
                             view.player = exoPlayer
                         }
-                    } catch (e: Exception) {
+                    } catch (_: Throwable) {
                         // Ignore
                     }
                 },
                 onRelease = { view ->
                     try {
                         view.player = null
-                    } catch (e: Exception) {
+                    } catch (_: Throwable) {
                         // Ignore
                     }
                     if (playerViewRef == view) {
