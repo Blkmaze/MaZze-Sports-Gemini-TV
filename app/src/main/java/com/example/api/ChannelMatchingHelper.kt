@@ -15,10 +15,17 @@ data class ScoredChannelMatch(
     val reason: String
 )
 
+data class RejectedBroadcasterCandidate(
+    val rawName: String,
+    val rawGroup: String,
+    val reason: String
+)
+
 data class ChannelMatchReport(
     val broadcasterRaw: String,
     val channelsChecked: Int,
-    val matches: List<ScoredChannelMatch>
+    val matches: List<ScoredChannelMatch>,
+    val rejectedSamples: List<RejectedBroadcasterCandidate> = emptyList()
 ) {
     val candidates: List<Channel> get() = matches.map { it.channel }
 
@@ -30,6 +37,22 @@ data class ChannelMatchReport(
             matches.take(3).joinToString(" | ") { "${it.channel.name} (${it.score})" }
         }
         return "Match Report · ESPN: $bcast · Checked: $channelsChecked · Top 3: $top3"
+    }
+
+    fun toDetailText(): String {
+        val header = toSummaryLine()
+        if (matches.isNotEmpty()) return header
+        val bcast = broadcasterRaw.trim()
+        if (bcast.isBlank()) return header
+        return if (rejectedSamples.isEmpty()) {
+            "$header\nNo playlist channels contain '$bcast' in raw name or group (checked $channelsChecked channels)."
+        } else {
+            val lines = rejectedSamples.joinToString("\n") { sample ->
+                val grp = sample.rawGroup.ifBlank { "(no group)" }
+                "• ${sample.rawName} | $grp | ${sample.reason}"
+            }
+            "$header\nRejected '$bcast' channels (${rejectedSamples.size}):\n$lines"
+        }
     }
 }
 
@@ -43,8 +66,13 @@ object ChannelMatchingHelper {
         val nameTokens: Set<String>,
         val groupTokens: Set<String>,
         val combinedTokens: Set<String>,
+        val matchedNonSportsPhraseName: String?,
+        val matchedNonSportsPhraseGroup: String?,
         val isNewsOrNonSports: Boolean,
-        val isHighQuality: Boolean
+        val isHighQuality: Boolean,
+        val isUsFeed: Boolean,
+        val isOtherCountryFeed: Boolean,
+        val countryLabel: String
     )
 
     private data class IndexedChannel(
@@ -98,14 +126,32 @@ object ChannelMatchingHelper {
         "wwbt", "wavy", "wtwc", "wnbw", "waff", "wlbt", "komu", "wlex"
     )
 
+    private val cwAffiliates: Set<String> = setOf(
+        "wupa", "wpix", "ktla", "wgn", "wphl", "wlvi", "kdaf", "kiah", "wdcw",
+        "wkbd", "kbcw", "kstw", "kasw", "wtta", "wsfl", "wkcf", "wccb", "wlfl",
+        "wnuv", "wucw", "kwgn", "wpcw", "krcw", "kmax", "kplr", "wnab", "wwho",
+        "wstr", "wuab", "kcwe", "wvtv", "kmys", "knva", "wnol", "wtto"
+    )
+
+    private val localBroadcastNetworks: Set<String> = setOf("abc", "cbs", "nbc", "fox", "cw")
+
+    private val atlantaAffiliatesByNetwork: Map<String, Set<String>> = mapOf(
+        "abc" to setOf("wsb"),
+        "cbs" to setOf("wanf", "wgcl"),
+        "fox" to setOf("waga"),
+        "nbc" to setOf("wxia"),
+        "cw" to setOf("wupa")
+    )
+
     private val allAffiliateCallSigns: Set<String> =
-        abcAffiliates + cbsAffiliates + foxAffiliates + nbcAffiliates
+        abcAffiliates + cbsAffiliates + foxAffiliates + nbcAffiliates + cwAffiliates
 
     private val affiliatesByNetwork: Map<String, Set<String>> = mapOf(
         "abc" to abcAffiliates,
         "cbs" to cbsAffiliates,
         "fox" to foxAffiliates,
-        "nbc" to nbcAffiliates
+        "nbc" to nbcAffiliates,
+        "cw" to cwAffiliates
     )
 
     val networkSynonyms: Map<String, List<String>> = mapOf(
@@ -140,16 +186,24 @@ object ChannelMatchingHelper {
         "big ten" to listOf("btn", "big ten network", "big ten", "b1g", "b1g plus"),
         "b1g" to listOf("btn", "big ten network", "big ten", "b1g", "b1g plus"),
         "abc" to (listOf("abc", "abc affiliate", "local abc", "abc east", "abc west") + abcAffiliates),
+        "abc tv" to (listOf("abc", "abc affiliate", "local abc", "abc east", "abc west") + abcAffiliates),
+        "abc network" to (listOf("abc", "abc affiliate", "local abc", "abc east", "abc west") + abcAffiliates),
         "cbs" to (listOf("cbs", "cbs affiliate", "local cbs", "cbs east", "cbs west") + cbsAffiliates),
+        "cbs tv" to (listOf("cbs", "cbs affiliate", "local cbs", "cbs east", "cbs west") + cbsAffiliates),
+        "cbs network" to (listOf("cbs", "cbs affiliate", "local cbs", "cbs east", "cbs west") + cbsAffiliates),
         "cbs sports" to listOf("cbs sports", "cbssn", "cbs sports network"),
         "cbssn" to listOf("cbs sports", "cbssn", "cbs sports network"),
         "cbs sports network" to listOf("cbs sports", "cbssn", "cbs sports network"),
         "fox" to (listOf("fox", "fox affiliate", "local fox", "fox east", "fox west") + foxAffiliates),
+        "fox tv" to (listOf("fox", "fox affiliate", "local fox", "fox east", "fox west") + foxAffiliates),
+        "fox network" to (listOf("fox", "fox affiliate", "local fox", "fox east", "fox west") + foxAffiliates),
         "fs1" to listOf("fs 1", "fs1", "fox sports 1", "fox sport 1"),
         "fs 1" to listOf("fs 1", "fs1", "fox sports 1", "fox sport 1"),
         "fs2" to listOf("fs 2", "fs2", "fox sports 2", "fox sport 2"),
         "fs 2" to listOf("fs 2", "fs2", "fox sports 2", "fox sport 2"),
         "nbc" to (listOf("nbc", "nbc affiliate", "local nbc", "nbc east", "nbc west") + nbcAffiliates),
+        "nbc tv" to (listOf("nbc", "nbc affiliate", "local nbc", "nbc east", "nbc west") + nbcAffiliates),
+        "nbc network" to (listOf("nbc", "nbc affiliate", "local nbc", "nbc east", "nbc west") + nbcAffiliates),
         "nbc sports" to listOf("nbc sports", "nbcsn"),
         "nbcsn" to listOf("nbc sports", "nbcsn"),
         "peacock" to listOf("peacock"),
@@ -160,8 +214,10 @@ object ChannelMatchingHelper {
         "tbs" to listOf("tbs"),
         "trutv" to listOf("trutv", "tru tv"),
         "tru tv" to listOf("trutv", "tru tv"),
-        "cw" to listOf("the cw", "cw"),
-        "the cw" to listOf("the cw", "cw"),
+        "cw" to (listOf("the cw", "cw", "cw east", "cw west", "local cw") + cwAffiliates),
+        "the cw" to (listOf("the cw", "cw", "cw east", "cw west", "local cw") + cwAffiliates),
+        "cw tv" to (listOf("the cw", "cw", "cw east", "cw west", "local cw") + cwAffiliates),
+        "cw network" to (listOf("the cw", "cw", "cw east", "cw west", "local cw") + cwAffiliates),
         "usa" to listOf("usa network"),
         "usa network" to listOf("usa network"),
         "nfl network" to listOf("nfl network", "nfl net"),
@@ -316,10 +372,14 @@ object ChannelMatchingHelper {
 
     private val nonSportsChannelPhrases = listOf(
         "abc news", "cbs news", "nbc news", "msnbc", "cnbc",
-        "fox news", "fox business", "fox weather",
+        "fox news", "fox business", "fox weather", "fox soul", "fox nation",
+        "fox movies", "fox movie", "fox life", "fox crime",
         "abc family", "abc spark", "abc kids", "abc me",
-        "cbs reality", "cbs drama", "cbs justice", "cbs action",
-        "fox life", "fox crime", "fox movies", "fox soul"
+        "cbs reality", "cbs drama", "cbs justice", "cbs action"
+    )
+
+    private val newsOnlyPhrases = setOf(
+        "abc news", "cbs news", "nbc news", "msnbc", "cnbc", "fox news", "fox business", "fox weather"
     )
 
     private val otherSportKeywords = listOf(
@@ -339,16 +399,19 @@ object ChannelMatchingHelper {
         "2160p", "raw", "hevc", "h265", "h264", "60fps", "50fps", "30fps", "hq", "lq"
     )
 
-    private val foxCompoundSuffixes = setOf(
-        "hd", "fhd", "uhd", "sd", "tv", "news", "sports", "sport", "business",
-        "weather", "deportes", "soccer", "east", "west", "local", "atl", "nyc",
-        "ny", "la", "chi", "dc", "bos", "mia", "dal", "hou", "phi", "det", "sea",
-        "sf", "phx", "tpa", "orl", "clt", "ral", "nas", "bhm", "jax", "sav"
+    private val foxEnglishWords = setOf(
+        "foxes", "foxed", "foxy", "foxhound", "foxhole", "foxtrot",
+        "foxglove", "foxboro", "foxborough", "foxton", "foxworth", "foxwood", "foxwoods"
+    )
+
+    private val cwCompoundSuffixes = setOf(
+        "tv", "hd", "fhd", "uhd", "sd", "east", "west", "local", "us", "usa",
+        "atl", "atlanta", "ny", "nyc", "la", "chi", "dc", "wupa", "wpix", "ktla"
     )
 
     private val affiliateCompoundSuffixes = setOf(
-        "tv", "dt", "cd", "hd", "fhd", "uhd", "sd", "abc", "cbs", "nbc", "fox",
-        "atl", "ny", "nyc", "la", "chi", "dc", "east", "west", "local"
+        "tv", "dt", "cd", "hd", "fhd", "uhd", "sd", "abc", "cbs", "nbc", "fox", "cw",
+        "atl", "atlanta", "ny", "nyc", "la", "chi", "dc", "east", "west", "local", "us", "usa"
     )
 
     private val compactNetworkTokens = setOf(
@@ -356,21 +419,99 @@ object ChannelMatchingHelper {
         "mlbn", "nhln", "nbatv", "trutv", "msnbc", "cnbc"
     )
 
-    private val majorBroadcastNetworks = listOf("abc", "cbs", "nbc", "fox", "espn", "tnt", "tbs", "fs 1", "fs 2")
+    private val majorBroadcastNetworks = listOf("abc", "cbs", "nbc", "fox", "cw", "espn", "tnt", "tbs", "fs 1", "fs 2")
     private val majorGluedNetworks = listOf("abc", "cbs", "nbc")
+
+    private val genericTriggerStopwords = setOf(
+        "the", "local", "affiliate", "east", "west", "network", "tv", "plus", "live", "channel", "digital"
+    )
+
+    private val usCityTokens = setOf(
+        "atlanta", "atl", "nyc", "chicago", "dallas", "houston", "miami", "boston",
+        "detroit", "seattle", "phoenix", "tampa", "orlando", "charlotte", "raleigh",
+        "denver", "philly", "philadelphia", "baltimore", "pittsburgh", "minneapolis",
+        "cleveland", "nashville", "memphis", "birmingham", "jacksonville", "austin",
+        "sacramento", "portland", "vegas", "indianapolis", "columbus", "cincinnati",
+        "milwaukee", "kansas", "oklahoma", "charleston", "savannah", "augusta", "macon",
+        "knoxville", "chattanooga", "louisville", "richmond", "norfolk", "hartford"
+    )
+
+    private val foreignCountryWordMap = mapOf(
+        "uk" to "UK",
+        "britain" to "UK",
+        "british" to "UK",
+        "canada" to "CA",
+        "canadian" to "CA",
+        "australia" to "AU",
+        "australian" to "AU",
+        "mexico" to "MX",
+        "mexican" to "MX",
+        "spain" to "ES",
+        "spanish" to "ES",
+        "espanol" to "ES",
+        "latino" to "LATAM",
+        "latam" to "LATAM",
+        "germany" to "DE",
+        "german" to "DE",
+        "deutsch" to "DE",
+        "france" to "FR",
+        "french" to "FR",
+        "italy" to "IT",
+        "italian" to "IT",
+        "brazil" to "BR",
+        "brasil" to "BR",
+        "argentina" to "AR",
+        "netherlands" to "NL",
+        "dutch" to "NL",
+        "poland" to "PL",
+        "polish" to "PL",
+        "portugal" to "PT",
+        "portuguese" to "PT",
+        "turkey" to "TR",
+        "turkish" to "TR",
+        "india" to "IN",
+        "indian" to "IN",
+        "japan" to "JP",
+        "japanese" to "JP",
+        "korea" to "KR",
+        "korean" to "KR",
+        "ireland" to "IE",
+        "irish" to "IE",
+        "arabic" to "ARAB",
+        "greece" to "GR",
+        "sweden" to "SE",
+        "norway" to "NO",
+        "denmark" to "DK",
+        "finland" to "FI",
+        "belgium" to "BE",
+        "russia" to "RU",
+        "romania" to "RO",
+        "philippines" to "PH",
+        "europe" to "EU"
+    )
 
     // Precompiled regexes (zero Regex construction inside hot loops)
     private val leadingCountryPrefixRegex = Regex(
-        "^(?:[\\[(\\{]?\\s*(?:us|usa|uk|ca|can|en|eng|na|vip|ppv|uhd|fhd|hd|sd|raw|4k|hevc)\\s*[\\])\\}]?\\s*[:|\\-/•·>]+\\s*)+"
+        "^(?:[\\[(\\{]?\\s*(?:us|usa|uk|ca|can|au|aus|mx|mex|es|esp|de|ger|fr|fra|it|ita|br|bra|nl|nld|pl|pol|pt|por|tr|tur|en|eng|na|eu|vip|ppv|uhd|fhd|hd|sd|raw|4k|hevc)\\s*[\\])\\}]?\\s*[:|\\-/•·>│┃║»►]+\\s*)+"
     )
+    private val leadingUsPrefixRegex = Regex(
+        "(?i)^(?:\\s*[\\[(\\{]?\\s*(?:us|usa|u\\.s\\.|u\\.s\\.a\\.|united\\s+states)\\s*[\\])\\}]?\\s*(?:[:|\\-/•·>│┃║»►]+|\\s+))"
+    )
+    private val leadingForeignPrefixRegex = Regex(
+        "(?i)^(?:\\s*[\\[(\\{]?\\s*(uk|gb|ca|can|au|aus|nz|ie|irl|mx|mex|es|esp|de|ger|fr|fra|it|ita|br|bra|ar|arg|nl|nld|pl|pol|pt|por|tr|tur|in|ind|jp|jpn|kr|kor|za|rsa|latam|eu|ru|ro|gr|se|no|dk|fi|be|ch|at|ph|sg|my|th|vn|cn|hk|tw|ae|sa|il|cl|co|pe|ve)\\s*[\\])\\}]?\\s*[:|\\-/•·>│┃║»►]+)"
+    )
+    private val usStandaloneTokenRegex = Regex("(?i)(?<![a-z0-9])(us|usa|united\\s+states)(?![a-z0-9])")
     private val plusSuffixRegex = Regex("([a-z0-9])\\+(?![a-z0-9])")
-    private val separatorsRegex = Regex("[\\[\\](){}|:/\\\\_\\-•·,;.!?*~—–]+")
+    private val separatorsRegex = Regex("[^a-z0-9&\\s]+")
     private val letterDigitRegex = Regex("([a-z])(\\d)")
     private val digitLetterRegex = Regex("(\\d)([a-z])")
     private val multiSpaceRegex = Regex("\\s+")
     private val tokenSplitRegex = Regex("[^a-z0-9&]+")
     private val highQualityRawRegex = Regex("(?i)(?<![a-z0-9])(4k|uhd|fhd|1080p|hd)(?![a-z0-9])")
     private val rankPrefixRegex = Regex("^#\\d+\\s+")
+    private val majorBroadcastQuickRegex = Regex(
+        "(?i)(?<![a-z])(abc|cbs|nbc|fox|cw|espn|sec|acc|btn|fs1|fs2|tbs|tnt|trutv|peacock|paramount|big\\s*ten|waga|wsb|wxia|wanf|wgcl|wupa|wabc|kabc|wcbs|kcbs|wnbc|knbc|wnyw|kttv|wfld|wls|wbbm|wmaq)(?![a-z])"
+    )
 
     // Thread-safe caches
     private val wordRegexCache = ConcurrentHashMap<String, Regex>()
@@ -410,6 +551,78 @@ object ChannelMatchingHelper {
         return wordRegexFor(token).containsMatchIn(text)
     }
 
+    /**
+     * Fast check used by PlaylistRepository.filterSportsChannels so local broadcast networks
+     * (ABC, CBS, NBC, FOX, CW, local affiliates) and sports-carrying networks are never stripped
+     * from the playlist candidate pool by sports-only default filtering.
+     */
+    fun isMajorBroadcastNetworkChannel(name: String, groupTitle: String): Boolean {
+        if (majorBroadcastQuickRegex.containsMatchIn(name) || majorBroadcastQuickRegex.containsMatchIn(groupTitle)) {
+            return true
+        }
+        val lowerName = name.lowercase(Locale.ROOT)
+        for (tok in lowerName.split(tokenSplitRegex)) {
+            if (tok.length in 3..4 && tok in allAffiliateCallSigns) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun detectCountryInfo(
+        rawName: String,
+        rawGroup: String,
+        nameTokens: Set<String>,
+        groupTokens: Set<String>
+    ): Triple<Boolean, Boolean, String> {
+        val hasUsAffiliate = nameTokens.any { it in allAffiliateCallSigns }
+        val nameStartsUs = leadingUsPrefixRegex.containsMatchIn(rawName)
+        val groupStartsUs = leadingUsPrefixRegex.containsMatchIn(rawGroup)
+        val nameHasUsCity = nameTokens.any { it in usCityTokens }
+        val nameStartsForeign = leadingForeignPrefixRegex.find(rawName)?.groupValues?.getOrNull(1)?.uppercase(Locale.ROOT)
+        val groupStartsForeign = leadingForeignPrefixRegex.find(rawGroup)?.groupValues?.getOrNull(1)?.uppercase(Locale.ROOT)
+
+        // Explicit US signal in channel name (US prefix or US affiliate call sign) always wins
+        if (nameStartsUs || hasUsAffiliate) {
+            return Triple(true, false, "US")
+        }
+
+        // Explicit foreign leading prefix in channel name
+        if (nameStartsForeign != null) {
+            return Triple(false, true, nameStartsForeign)
+        }
+
+        // Explicit foreign country word in channel name tokens
+        for (tok in nameTokens) {
+            val label = foreignCountryWordMap[tok]
+            if (label != null) {
+                return Triple(false, true, label)
+            }
+        }
+
+        // Explicit US signal in group or US city in name
+        if (groupStartsUs || nameHasUsCity || usStandaloneTokenRegex.containsMatchIn(rawName)) {
+            return Triple(true, false, "US")
+        }
+
+        // Explicit foreign leading prefix or country word in group title
+        if (groupStartsForeign != null) {
+            return Triple(false, true, groupStartsForeign)
+        }
+        for (tok in groupTokens) {
+            val label = foreignCountryWordMap[tok]
+            if (label != null) {
+                return Triple(false, true, label)
+            }
+        }
+
+        if (usStandaloneTokenRegex.containsMatchIn(rawGroup)) {
+            return Triple(true, false, "US")
+        }
+
+        return Triple(false, false, "")
+    }
+
     private fun getOrBuildChannelMeta(channel: Channel): CachedChannelMeta {
         val existing = normalizedMetaCache[channel.id]
         if (existing != null && existing.rawName == channel.name && existing.rawGroup == channel.groupTitle) {
@@ -429,10 +642,15 @@ object ChannelMatchingHelper {
                 addAll(groupTokens)
             }
         }
-        val isNews = nonSportsChannelPhrases.any { phrase ->
-            containsWordFast(normName, nameTokens, phrase) || containsWordFast(normGroup, groupTokens, phrase)
+        val matchedNamePhrase = nonSportsChannelPhrases.firstOrNull { phrase ->
+            containsWordFast(normName, nameTokens, phrase)
         }
+        val matchedGroupPhrase = nonSportsChannelPhrases.firstOrNull { phrase ->
+            containsWordFast(normGroup, groupTokens, phrase)
+        }
+        val isNews = matchedNamePhrase != null || matchedGroupPhrase != null
         val isHq = highQualityRawRegex.containsMatchIn(channel.name)
+        val (isUs, isForeign, countryLabel) = detectCountryInfo(channel.name, channel.groupTitle, nameTokens, groupTokens)
         val meta = CachedChannelMeta(
             rawName = channel.name,
             rawGroup = channel.groupTitle,
@@ -441,8 +659,13 @@ object ChannelMatchingHelper {
             nameTokens = nameTokens,
             groupTokens = groupTokens,
             combinedTokens = combinedTokens,
+            matchedNonSportsPhraseName = matchedNamePhrase,
+            matchedNonSportsPhraseGroup = matchedGroupPhrase,
             isNewsOrNonSports = isNews,
-            isHighQuality = isHq
+            isHighQuality = isHq,
+            isUsFeed = isUs,
+            isOtherCountryFeed = isForeign,
+            countryLabel = countryLabel
         )
         normalizedMetaCache[channel.id] = meta
         return meta
@@ -606,18 +829,24 @@ object ChannelMatchingHelper {
             }
         }
 
-        // Glued FOX + known suffix or FOX affiliate call sign (avoids splitting words like "foxes")
-        if (token.startsWith("fox") && token.length >= 5) {
+        // Glued FOX + market/callsign/tag (e.g. foxatlanta -> fox atlanta, foxwagatv -> fox waga tv, foxnews -> fox news)
+        if (token.startsWith("fox") && token.length >= 5 && token !in foxEnglishWords) {
             val rest = token.substring(3)
-            if (rest in foxCompoundSuffixes || rest in foxAffiliates) {
-                return listOf("fox", rest)
+            return listOf("fox") + splitGluedToken(rest)
+        }
+
+        // Glued CW + known suffix/market/affiliate (e.g. cwtv -> cw tv, cwatlanta -> cw atlanta, cwwupa -> cw wupa)
+        if (token.startsWith("cw") && token.length >= 4) {
+            val rest = token.substring(2)
+            if (rest in cwCompoundSuffixes || rest in cwAffiliates) {
+                return listOf("cw", rest)
             }
-            if (rest.endsWith("tv") && rest.dropLast(2) in foxAffiliates) {
-                return listOf("fox", rest.dropLast(2), "tv")
+            if (rest.endsWith("tv") && rest.dropLast(2) in cwAffiliates) {
+                return listOf("cw", rest.dropLast(2), "tv")
             }
         }
 
-        // Glued local affiliate call sign + TV/DT/HD/market/network (e.g. wsbtv -> wsb tv, wabctv -> wabc tv, wxiatv -> wxia tv)
+        // Glued local affiliate call sign + TV/DT/HD/market/network (e.g. wsbtv -> wsb tv, wagatv -> waga tv, wagafox -> waga fox)
         for (len in 4 downTo 3) {
             if (token.length > len) {
                 val prefix = token.substring(0, len)
@@ -679,7 +908,7 @@ object ChannelMatchingHelper {
 
         val isKnownBroadcaster = networkSynonyms.containsKey(qLower) || networkSynonyms.containsKey(qNorm)
         if (isKnownBroadcaster) {
-            if (!qLower.contains("news") && meta.isNewsOrNonSports) {
+            if (!qLower.contains("news") && meta.matchedNonSportsPhraseName != null) {
                 return false
             }
             return broadcasterMatchScore(meta, qTrim) > 0
@@ -882,50 +1111,116 @@ object ChannelMatchingHelper {
         return false
     }
 
-    private fun isExcludedForKeyword(kw: String, text: String, tokens: Set<String>): Boolean {
+    private fun canonicalNetworkKey(rawNet: String): String {
+        val trimmed = rawNet.trim().lowercase(Locale.ROOT)
+        val norm = normalizeChannelName(trimmed)
+        return when (trimmed) {
+            "abc tv", "abc network" -> "abc"
+            "cbs tv", "cbs network" -> "cbs"
+            "fox tv", "fox network" -> "fox"
+            "nbc tv", "nbc network" -> "nbc"
+            "the cw", "cw tv", "cw network" -> "cw"
+            else -> when (norm) {
+                "abc tv", "abc network" -> "abc"
+                "cbs tv", "cbs network" -> "cbs"
+                "fox tv", "fox network" -> "fox"
+                "nbc tv", "nbc network" -> "nbc"
+                "the cw", "cw tv", "cw network" -> "cw"
+                else -> when {
+                    networkSynonyms.containsKey(trimmed) -> trimmed
+                    networkSynonyms.containsKey(norm) -> norm
+                    else -> trimmed
+                }
+            }
+        }
+    }
+
+    private fun hasLocalBroadcastInBroadcaster(broadcasterRaw: String): Boolean {
+        if (broadcasterRaw.isBlank()) return false
+        return broadcasterRaw.lowercase(Locale.ROOT)
+            .split("/", ",", ";", "|")
+            .any { part -> canonicalNetworkKey(part) in localBroadcastNetworks }
+    }
+
+    private fun exclusionReasonForKeyword(kw: String, text: String, tokens: Set<String>): String? {
         // Guard specific sub-channels so "ESPN" does not falsely match "ESPN2", "ESPNU", "ESPNews", "ESPN+", "ESPNW"
         if (kw == "espn") {
-            val isSubEspn = "espn2" in tokens || containsWordFast(text, tokens, "espn 2") ||
-                    "espnu" in tokens || containsWordFast(text, tokens, "espn u") ||
-                    "espnews" in tokens || containsWordFast(text, tokens, "espn news") ||
-                    containsWordFast(text, tokens, "espn+") || containsWordFast(text, tokens, "espn plus") ||
-                    "espnw" in tokens || containsWordFast(text, tokens, "espn w") ||
-                    "espn3" in tokens || containsWordFast(text, tokens, "espn 3") ||
-                    containsWordFast(text, tokens, "espn deportes")
-            if (isSubEspn) return true
+            return when {
+                "espn2" in tokens || containsWordFast(text, tokens, "espn 2") -> "excluded sub-channel (ESPN2)"
+                "espnu" in tokens || containsWordFast(text, tokens, "espn u") -> "excluded sub-channel (ESPNU)"
+                "espnews" in tokens || containsWordFast(text, tokens, "espn news") -> "excluded news phrase (ESPNews)"
+                containsWordFast(text, tokens, "espn+") || containsWordFast(text, tokens, "espn plus") -> "excluded sub-channel (ESPN+)"
+                "espnw" in tokens || containsWordFast(text, tokens, "espn w") -> "excluded sub-channel (ESPNW)"
+                "espn3" in tokens || containsWordFast(text, tokens, "espn 3") -> "excluded sub-channel (ESPN3)"
+                containsWordFast(text, tokens, "espn deportes") -> "excluded non-match (ESPN Deportes)"
+                else -> null
+            }
         }
 
         // Guard "ACC" from matching "ACC Digital Network" (highlight FAST loop)
         if (kw == "acc" && text.contains("acc digital")) {
-            return true
+            return "excluded highlight loop (ACC Digital)"
         }
 
-        // Guard broadcast CBS/NBC/FOX from matching CBS Sports / NBC Sports / FS1 / FS2 / Deportes
+        // Guard broadcast CBS/NBC/FOX from matching sports spin-offs, regional Bally/RSN, or Deportes
         if (kw == "cbs" && ("cbssn" in tokens || containsWordFast(text, tokens, "cbs sports"))) {
-            return true
+            return "excluded sports sub-channel (CBS Sports)"
         }
         if (kw == "nbc" && ("nbcsn" in tokens || containsWordFast(text, tokens, "nbc sports"))) {
-            return true
+            return "excluded sports sub-channel (NBC Sports)"
         }
-        if (kw == "fox" && (
-                    "fs1" in tokens || "fs2" in tokens ||
-                            containsWordFast(text, tokens, "fs 1") || containsWordFast(text, tokens, "fs 2") ||
-                            containsWordFast(text, tokens, "fox sports") || containsWordFast(text, tokens, "fox sport") ||
-                            containsWordFast(text, tokens, "fox deportes") || containsWordFast(text, tokens, "fox soccer")
-                    )
-        ) {
-            return true
+        if (kw == "fox") {
+            return when {
+                "fs1" in tokens || containsWordFast(text, tokens, "fs 1") || containsWordFast(text, tokens, "fox sports 1") || containsWordFast(text, tokens, "fox sport 1") ->
+                    "excluded sports sub-channel (FS1)"
+                "fs2" in tokens || containsWordFast(text, tokens, "fs 2") || containsWordFast(text, tokens, "fox sports 2") || containsWordFast(text, tokens, "fox sport 2") ->
+                    "excluded sports sub-channel (FS2)"
+                "bally" in tokens || containsWordFast(text, tokens, "bally sports") ->
+                    "excluded regional RSN (Bally)"
+                containsWordFast(text, tokens, "fox deportes") ->
+                    "excluded non-match (FOX Deportes)"
+                containsWordFast(text, tokens, "fox soccer") ->
+                    "excluded sports sub-channel (FOX Soccer)"
+                containsWordFast(text, tokens, "fox sports") || containsWordFast(text, tokens, "fox sport") ->
+                    "excluded regional/sports sub-channel (FOX Sports)"
+                else -> null
+            }
         }
 
-        return false
+        return null
+    }
+
+    private fun isExcludedForKeyword(kw: String, text: String, tokens: Set<String>): Boolean {
+        return exclusionReasonForKeyword(kw, text, tokens) != null
+    }
+
+    private fun localBroadcastPreferenceBonus(meta: CachedChannelMeta, netKey: String): Int {
+        if (netKey !in localBroadcastNetworks) return 0
+        var bonus = 0
+        val atlAffiliates = atlantaAffiliatesByNetwork[netKey] ?: emptySet()
+        val hasAtlAffiliate = atlAffiliates.isNotEmpty() && meta.nameTokens.any { it in atlAffiliates }
+        val hasAtlName = "atlanta" in meta.nameTokens || "atl" in meta.nameTokens
+        val hasEast = ("east" in meta.nameTokens || "est" in meta.nameTokens || "et" in meta.nameTokens) &&
+                "west" !in meta.nameTokens
+        val hasWest = "west" in meta.nameTokens && "east" !in meta.nameTokens
+
+        // Prefer local Atlanta affiliate (e.g. WAGA for FOX, WSB for ABC) and US East feed when several match
+        if (hasAtlAffiliate) bonus += 60
+        if (hasAtlName) bonus += if (hasAtlAffiliate) 20 else 55
+        if (hasEast) bonus += 50
+        else if (hasWest) bonus += 10
+
+        if (meta.isUsFeed) bonus += 20
+        if (meta.isOtherCountryFeed) bonus -= 150
+        return bonus
     }
 
     /**
      * Scores how well a pre-normalized channel matches the game's broadcaster:
-     * - 540: exact network + matching local affiliate call sign in channel name (e.g. "ABC (WSB) ATLANTA")
-     * - 500: exact network in channel name (e.g. "ABC 7", "ABC ATL", "US| ABC HD", "ESPN 2")
-     * - 480: local affiliate call sign in channel name (e.g. "WSB TV", "WABC", "WXIA")
-     * - 360: broadcaster matched in group title only (when channel name has no conflicting network)
+     * - 540+: exact network + matching local affiliate call sign in channel name (e.g. "FOX 5 (WAGA) ATLANTA")
+     * - 500+: exact network in channel name (e.g. "FOX 5", "US| FOX HD", "FOX EAST", "ABC 7", "ESPN 2")
+     * - 490+: local affiliate call sign in channel name (e.g. "WAGA TV", "WSB TV", "WXIA")
+     * - 360+: broadcaster matched in group title only (when channel name has no conflicting network)
      * - 0: no broadcaster match
      */
     private fun broadcasterMatchScore(meta: CachedChannelMeta, broadcasterRaw: String): Int {
@@ -945,52 +1240,173 @@ object ChannelMatchingHelper {
 
         for (rawNet in parts) {
             val netNorm = normalizeChannelName(rawNet)
-            val netKey = when {
-                networkSynonyms.containsKey(rawNet) -> rawNet
-                networkSynonyms.containsKey(netNorm) -> netNorm
-                else -> rawNet
-            }
+            val netKey = canonicalNetworkKey(rawNet)
 
             val affiliateSet = affiliatesByNetwork[netKey] ?: emptySet()
             val allKeywords = LinkedHashSet<String>()
             allKeywords.add(rawNet)
             if (netNorm.isNotBlank()) allKeywords.add(netNorm)
+            if (netKey.isNotBlank()) allKeywords.add(netKey)
             networkSynonyms[netKey]?.let { allKeywords.addAll(it) }
+            networkSynonyms[rawNet]?.let { allKeywords.addAll(it) }
 
             val nameNetworkHit = allKeywords.any { kw ->
                 kw !in affiliateSet &&
                         containsWordFast(normName, nameTokens, kw) &&
                         !isExcludedForKeyword(kw, normName, nameTokens)
             }
-            val nameAffiliateHit = affiliateSet.isNotEmpty() && nameTokens.any { it in affiliateSet }
+            val nameAffiliateHit = affiliateSet.isNotEmpty() &&
+                    nameTokens.any { it in affiliateSet } &&
+                    !isExcludedForKeyword(netKey, normName, nameTokens)
+
+            val prefBonus = localBroadcastPreferenceBonus(meta, netKey)
 
             if (nameNetworkHit && nameAffiliateHit) {
-                bestScore = maxOf(bestScore, 540)
+                bestScore = maxOf(bestScore, maxOf(1, 540 + prefBonus))
                 continue
             }
             if (nameNetworkHit) {
-                bestScore = maxOf(bestScore, 500)
+                bestScore = maxOf(bestScore, maxOf(1, 500 + prefBonus))
                 continue
             }
             if (nameAffiliateHit) {
-                bestScore = maxOf(bestScore, 480)
+                bestScore = maxOf(bestScore, maxOf(1, 490 + prefBonus))
                 continue
             }
 
-            // Fallback: check group title ONLY if channel name does not explicitly belong to another broadcast network
-            if (!hasConflictingBroadcastNetwork(meta, netKey)) {
+            // Fallback: check group title ONLY if group is not a news/non-sports group and channel name has no conflicting network
+            if (meta.matchedNonSportsPhraseGroup == null && !hasConflictingBroadcastNetwork(meta, netKey)) {
                 val groupHit = allKeywords.any { kw ->
                     containsWordFast(normGroup, groupTokens, kw) &&
                             !isExcludedForKeyword(kw, normName, nameTokens) &&
                             !isExcludedForKeyword(kw, normGroup, groupTokens)
                 }
                 if (groupHit) {
-                    bestScore = maxOf(bestScore, 360)
+                    bestScore = maxOf(bestScore, maxOf(1, 360 + prefBonus))
                 }
             }
         }
 
         return bestScore
+    }
+
+    private fun diagnoseBroadcasterRejection(
+        channel: Channel,
+        meta: CachedChannelMeta,
+        broadcasterRaw: String,
+        league: String,
+        excludeChannelIds: Set<String>
+    ): String {
+        if (excludeChannelIds.isNotEmpty() && channel.id in excludeChannelIds) {
+            return "already used in another slot"
+        }
+
+        meta.matchedNonSportsPhraseName?.let { phrase ->
+            val kind = if (phrase in newsOnlyPhrases) "excluded news phrase" else "excluded non-match"
+            return "$kind ($phrase)"
+        }
+
+        val parts = broadcasterRaw.lowercase(Locale.ROOT)
+            .split("/", ",", ";", "|")
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+
+        for (rawNet in parts) {
+            val netKey = canonicalNetworkKey(rawNet)
+            exclusionReasonForKeyword(netKey, meta.normName, meta.nameTokens)?.let { return it }
+            if (netKey in localBroadcastNetworks && "bally" in meta.nameTokens) {
+                return "excluded regional RSN (Bally)"
+            }
+        }
+
+        meta.matchedNonSportsPhraseGroup?.let { phrase ->
+            val kind = if (phrase in newsOnlyPhrases) "excluded news group" else "excluded non-match group"
+            return "$kind ($phrase)"
+        }
+
+        for (rawNet in parts) {
+            val netKey = canonicalNetworkKey(rawNet)
+            exclusionReasonForKeyword(netKey, meta.normGroup, meta.groupTokens)?.let { return "$it in group" }
+        }
+
+        val wrongSportName = otherSportKeywords.firstOrNull { sp ->
+            !league.contains(sp) && containsWordFast(meta.normName, meta.nameTokens, sp)
+        }
+        if (wrongSportName != null) {
+            return "wrong sport in name ($wrongSportName)"
+        }
+
+        val isLocalBcast = hasLocalBroadcastInBroadcaster(broadcasterRaw)
+        if (!isLocalBcast) {
+            val wrongSportGroup = otherSportKeywords.firstOrNull { sp ->
+                !league.contains(sp) && containsWordFast(meta.normGroup, meta.groupTokens, sp)
+            }
+            if (wrongSportGroup != null) {
+                return "wrong group filter ($wrongSportGroup)"
+            }
+        }
+
+        if (meta.isOtherCountryFeed) {
+            val cLabel = meta.countryLabel.ifBlank { "non-US" }
+            return "other country ($cLabel)"
+        }
+
+        for (rawNet in parts) {
+            val netKey = canonicalNetworkKey(rawNet)
+            if (hasConflictingBroadcastNetwork(meta, netKey)) {
+                return "conflicting network in channel name"
+            }
+        }
+
+        return "failed word match (norm: '${meta.normName}')"
+    }
+
+    private fun collectRejectedBroadcasterSamples(
+        index: PlaylistIndex,
+        broadcasterRaw: String,
+        league: String,
+        excludeChannelIds: Set<String>,
+        maxSamples: Int = 5
+    ): List<RejectedBroadcasterCandidate> {
+        if (broadcasterRaw.isBlank()) return emptyList()
+        val searchWords = broadcasterRaw.lowercase(Locale.ROOT)
+            .split("/", ",", ";", "|")
+            .flatMap { part ->
+                val trimmed = part.trim()
+                val key = canonicalNetworkKey(trimmed)
+                listOf(trimmed, key)
+            }
+            .map { it.trim() }
+            .filter { it.length >= 2 }
+            .distinct()
+
+        if (searchWords.isEmpty()) return emptyList()
+
+        val samples = ArrayList<RejectedBroadcasterCandidate>(maxSamples)
+        for (entry in index.entries) {
+            val ch = entry.channel
+            val rawNameLower = ch.name.lowercase(Locale.ROOT)
+            val rawGroupLower = ch.groupTitle.lowercase(Locale.ROOT)
+            val hitsRaw = searchWords.any { w -> rawNameLower.contains(w) || rawGroupLower.contains(w) }
+            if (!hitsRaw) continue
+
+            val reason = diagnoseBroadcasterRejection(
+                channel = ch,
+                meta = entry.meta,
+                broadcasterRaw = broadcasterRaw,
+                league = league,
+                excludeChannelIds = excludeChannelIds
+            )
+            samples.add(
+                RejectedBroadcasterCandidate(
+                    rawName = ch.name,
+                    rawGroup = ch.groupTitle,
+                    reason = reason
+                )
+            )
+            if (samples.size >= maxSamples) break
+        }
+        return samples
     }
 
     private fun teamMatchesChannel(
@@ -1024,19 +1440,20 @@ object ChannelMatchingHelper {
     ): Set<String> {
         val triggers = HashSet<String>(64)
 
-        fun addFirstWordOfPhrase(phrase: String) {
+        fun addSignificantWordOfPhrase(phrase: String) {
             val trimmed = phrase.trim()
             if (trimmed.isEmpty()) return
             val norm = if (trimmed.any { it == '-' || it == '+' || it == '.' }) normalizeChannelName(trimmed) else trimmed
-            val first = norm.split(tokenSplitRegex).firstOrNull { it.length >= 2 }
-            if (first != null) triggers.add(first)
+            val parts = norm.split(tokenSplitRegex).filter { it.length >= 2 }
+            val chosen = parts.firstOrNull { it !in genericTriggerStopwords } ?: parts.firstOrNull()
+            if (chosen != null) triggers.add(chosen)
         }
 
         for (alias in hAliases) {
-            if (alias.length >= 3) addFirstWordOfPhrase(alias)
+            if (alias.length >= 3) addSignificantWordOfPhrase(alias)
         }
         for (alias in aAliases) {
-            if (alias.length >= 3) addFirstWordOfPhrase(alias)
+            if (alias.length >= 3) addSignificantWordOfPhrase(alias)
         }
         if (hAbbr.length >= 3 && hAbbr !in blockedAbbrTokens) triggers.add(hAbbr)
         if (aAbbr.length >= 3 && aAbbr !in blockedAbbrTokens) triggers.add(aAbbr)
@@ -1049,14 +1466,11 @@ object ChannelMatchingHelper {
 
             for (rawNet in parts) {
                 val netNorm = normalizeChannelName(rawNet)
-                val netKey = when {
-                    networkSynonyms.containsKey(rawNet) -> rawNet
-                    networkSynonyms.containsKey(netNorm) -> netNorm
-                    else -> rawNet
-                }
-                addFirstWordOfPhrase(rawNet)
-                if (netNorm.isNotBlank()) addFirstWordOfPhrase(netNorm)
-                networkSynonyms[netKey]?.forEach { kw -> addFirstWordOfPhrase(kw) }
+                val netKey = canonicalNetworkKey(rawNet)
+                addSignificantWordOfPhrase(rawNet)
+                if (netNorm.isNotBlank()) addSignificantWordOfPhrase(netNorm)
+                if (netKey.isNotBlank()) addSignificantWordOfPhrase(netKey)
+                networkSynonyms[netKey]?.forEach { kw -> addSignificantWordOfPhrase(kw) }
                 affiliatesByNetwork[netKey]?.let { triggers.addAll(it) }
             }
         }
@@ -1108,6 +1522,7 @@ object ChannelMatchingHelper {
             val hAliases = getSchoolAliasesForName(hClean)
             val aAliases = getSchoolAliasesForName(aClean)
             val isWbb = league.contains("ncaaw") || league.contains("women") || league.contains("wbb")
+            val isLocalBcastGame = hasLocalBroadcastInBroadcaster(net)
 
             // Step 1: Cheap pre-filter via inverted token index (only score channels containing a team/network/affiliate token)
             val triggerTokens = collectPrefilterTriggerTokens(hAliases, aAliases, hAbbr, aAbbr, net)
@@ -1120,14 +1535,20 @@ object ChannelMatchingHelper {
             }
 
             if (candidateIndices.isEmpty()) {
+                val rejected = if (net.isNotBlank()) {
+                    collectRejectedBroadcasterSamples(index, net, league, excludeChannelIds)
+                } else {
+                    emptyList()
+                }
                 return ChannelMatchReport(
                     broadcasterRaw = net,
                     channelsChecked = availableCount,
-                    matches = emptyList()
+                    matches = emptyList(),
+                    rejectedSamples = rejected
                 )
             }
 
-            val scored = ArrayList<ScoredChannelMatch>(minOf(candidateIndices.size, 64))
+            val scoredWithCountry = ArrayList<Pair<ScoredChannelMatch, Boolean>>(minOf(candidateIndices.size, 64))
 
             for (idx in candidateIndices) {
                 val entry = index.entries[idx]
@@ -1136,17 +1557,29 @@ object ChannelMatchingHelper {
 
                 val meta = entry.meta
 
-                // Reject non-sports news/business/weather/entertainment feeds (precomputed)
-                if (meta.isNewsOrNonSports) continue
+                // Always reject explicit news/business/weather/movies/soul/nation channel NAMES
+                if (meta.matchedNonSportsPhraseName != null) continue
 
-                // Reject explicitly wrong sports (e.g. volleyball, Red Bull extreme sports, golf) when game isn't that sport
-                val wrongSport = otherSportKeywords.any { sp ->
-                    !league.contains(sp) && (
-                            containsWordFast(meta.normName, meta.nameTokens, sp) ||
-                                    containsWordFast(meta.normGroup, meta.groupTokens, sp)
-                            )
+                // Reject explicitly wrong sports in channel NAME (e.g. Red Bull TV, Golf Channel, FOX Soccer)
+                val wrongSportInName = otherSportKeywords.any { sp ->
+                    !league.contains(sp) && containsWordFast(meta.normName, meta.nameTokens, sp)
                 }
-                if (wrongSport) continue
+                if (wrongSportInName) continue
+
+                val netScore = if (net.isNotBlank()) broadcasterMatchScore(meta, net) else 0
+                val hasNetwork = netScore > 0
+                val hasLocalBroadcastNameMatch = isLocalBcastGame && netScore >= 400
+
+                // For non-local-broadcast matches, also reject news/non-sports groups and wrong-sport groups.
+                // Local broadcast channels (ABC/CBS/NBC/FOX/CW) live in general/entertainment groups and
+                // must NEVER be dropped because of group-level sports filters.
+                if (!hasLocalBroadcastNameMatch) {
+                    if (meta.matchedNonSportsPhraseGroup != null) continue
+                    val wrongSportInGroup = otherSportKeywords.any { sp ->
+                        !league.contains(sp) && containsWordFast(meta.normGroup, meta.groupTokens, sp)
+                    }
+                    if (wrongSportInGroup) continue
+                }
 
                 val homeMatchLevel = teamMatchesChannel(meta, hAliases, hAbbr)
                 val awayMatchLevel = teamMatchesChannel(meta, aAliases, aAbbr)
@@ -1154,9 +1587,6 @@ object ChannelMatchingHelper {
                 val hasAway = awayMatchLevel > 0
                 val hasBothTeams = hasHome && hasAway
                 val hasOneTeam = hasHome || hasAway
-
-                val netScore = if (net.isNotBlank()) broadcasterMatchScore(meta, net) else 0
-                val hasNetwork = netScore > 0
 
                 // STRICT RULE: Must match EITHER both teams, the game's broadcaster, OR one of the two teams.
                 // NEVER fall back to random sports channels or Red Bull TV.
@@ -1207,19 +1637,34 @@ object ChannelMatchingHelper {
                     }
                 }
 
-                // Small tie-breakers for HD/4K and sports-tagged channels (never override tier ordering)
+                // Small tie-breaker for HD/4K (and sports-tag only for non-local-broadcast games)
                 if (meta.isHighQuality) score += 5
-                if (channel.isSports) score += 2
+                if (channel.isSports && !isLocalBcastGame) score += 2
 
-                scored.add(ScoredChannelMatch(channel = channel, score = score, reason = reason))
+                scoredWithCountry.add(ScoredChannelMatch(channel = channel, score = score, reason = reason) to meta.isOtherCountryFeed)
             }
 
-            scored.sortByDescending { it.score }
+            // Reject other-country feeds when any US / neutral feed exists
+            val hasUsOrNeutralMatch = scoredWithCountry.any { !it.second }
+            val filteredMatches = if (hasUsOrNeutralMatch) {
+                scoredWithCountry.filter { !it.second }.map { it.first }
+            } else {
+                scoredWithCountry.map { it.first }
+            }
+
+            val sortedMatches = filteredMatches.sortedByDescending { it.score }
+
+            val rejectedSamples = if (sortedMatches.isEmpty() && net.isNotBlank()) {
+                collectRejectedBroadcasterSamples(index, net, league, excludeChannelIds)
+            } else {
+                emptyList()
+            }
 
             ChannelMatchReport(
                 broadcasterRaw = net,
                 channelsChecked = availableCount,
-                matches = if (scored.size > limit) scored.subList(0, limit).toList() else scored
+                matches = if (sortedMatches.size > limit) sortedMatches.subList(0, limit).toList() else sortedMatches,
+                rejectedSamples = rejectedSamples
             )
         } catch (_: Throwable) {
             ChannelMatchReport(

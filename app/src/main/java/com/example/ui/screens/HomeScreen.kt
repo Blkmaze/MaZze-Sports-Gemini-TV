@@ -7,13 +7,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -22,6 +26,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -586,13 +595,13 @@ fun HomeScreen(
         val matchReportLine = if (isMatching) {
             "Match Report · Matching channels..."
         } else {
-            report?.toSummaryLine() ?: ""
+            report?.toDetailText() ?: ""
         }
 
         Dialog(onDismissRequest = { selectedGameActionMenu = null }) {
             Box(
                 modifier = Modifier
-                    .width(480.dp)
+                    .width(540.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(TvDarkSurface)
                     .padding(24.dp)
@@ -753,22 +762,67 @@ fun HomeScreen(
                     }
 
                     if (matchReportLine.isNotBlank()) {
+                        val reportScrollState = rememberScrollState()
+                        val reportInteractionSource = remember { MutableInteractionSource() }
+                        val isReportFocused by reportInteractionSource.collectIsFocusedAsState()
+
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(max = 155.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(TvDarkBackground.copy(alpha = 0.7f))
-                                .border(1.dp, Color(0xFF283344), RoundedCornerShape(8.dp))
+                                .background(TvDarkBackground.copy(alpha = 0.78f))
+                                .border(
+                                    width = if (isReportFocused) 2.dp else 1.dp,
+                                    color = if (isReportFocused) TvOrangeFocus else Color(0xFF283344),
+                                    shape = RoundedCornerShape(8.dp)
+                                )
+                                .onPreviewKeyEvent { keyEvent ->
+                                    if (keyEvent.type == KeyEventType.KeyDown) {
+                                        when (keyEvent.key) {
+                                            Key.DirectionDown -> {
+                                                if (reportScrollState.value < reportScrollState.maxValue) {
+                                                    coroutineScope.launch {
+                                                        reportScrollState.animateScrollBy(90f)
+                                                    }
+                                                    true
+                                                } else {
+                                                    false
+                                                }
+                                            }
+                                            Key.DirectionUp -> {
+                                                if (reportScrollState.value > 0) {
+                                                    coroutineScope.launch {
+                                                        reportScrollState.animateScrollBy(-90f)
+                                                    }
+                                                    true
+                                                } else {
+                                                    false
+                                                }
+                                            }
+                                            else -> false
+                                        }
+                                    } else {
+                                        false
+                                    }
+                                }
+                                .focusable(interactionSource = reportInteractionSource)
                                 .padding(horizontal = 10.dp, vertical = 8.dp)
                         ) {
-                            Text(
-                                text = matchReportLine,
-                                color = TvTextMuted,
-                                fontSize = 11.sp,
-                                lineHeight = 14.sp,
-                                maxLines = 3,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .verticalScroll(reportScrollState)
+                            ) {
+                                SelectionContainer {
+                                    Text(
+                                        text = matchReportLine,
+                                        color = if (isReportFocused) TvTextPrimary else TvTextSecondary,
+                                        fontSize = 11.sp,
+                                        lineHeight = 15.sp
+                                    )
+                                }
+                            }
                         }
                         Spacer(modifier = Modifier.height(10.dp))
                     }

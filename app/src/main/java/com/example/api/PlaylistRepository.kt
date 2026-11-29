@@ -241,8 +241,10 @@ class PlaylistRepository(
     }
 
     private fun filterSportsChannels(channels: List<Channel>): List<Channel> {
-        val sports = channels.filter { it.isSports }
-        return if (sports.isNotEmpty()) sports else channels
+        val kept = channels.filter {
+            it.isSports || ChannelMatchingHelper.isMajorBroadcastNetworkChannel(it.name, it.groupTitle)
+        }
+        return if (kept.isNotEmpty()) kept else channels
     }
 
     fun matchChannelForGame(game: Game, channels: List<Channel>): Channel? {
