@@ -667,6 +667,84 @@ fun ApTop20Card(
 }
 
 @Composable
+fun ProTeamStandingsCard(
+    rankItem: ApTeamRank,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    TvFocusCard(
+        onClick = onClick,
+        modifier = modifier
+            .width(240.dp)
+            .height(62.dp),
+        shape = RoundedCornerShape(10.dp)
+    ) { isFocused ->
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(if (rankItem.rank <= 3) TvOrangeFocus else TvDarkCardElevated),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "#${rankItem.rank}",
+                    color = if (rankItem.rank <= 3) Color.Black else Color.White,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+            if (rankItem.logoUrl.isNotBlank()) {
+                Spacer(modifier = Modifier.width(8.dp))
+                AsyncImage(
+                    model = ImageRequest.Builder(LocalContext.current)
+                        .data(rankItem.logoUrl)
+                        .crossfade(true)
+                        .build(),
+                    contentDescription = rankItem.displayName,
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape),
+                    contentScale = ContentScale.Fit
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = rankItem.displayName,
+                    color = TvTextPrimary,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (rankItem.record.isNotBlank()) {
+                    Text(
+                        text = rankItem.record,
+                        color = if (rankItem.rank <= 3) TvLimeAccent else TvTextSecondary,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun NcaaGameRow(
     game: NcaaGame,
     onClick: () -> Unit,

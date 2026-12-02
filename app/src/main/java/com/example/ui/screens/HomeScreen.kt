@@ -62,7 +62,7 @@ data class GameActionMenuData(
 
 data class TeamNoGameDialogData(
     val team: ApTeamRank,
-    val isWomens: Boolean,
+    val targetLeague: String,
     val matchedGame: Game?
 )
 
@@ -74,6 +74,8 @@ fun HomeScreen(
     channels: List<Channel>,
     ncaaFootballData: NcaaFootballData,
     ncaaWomensRankings: List<ApTeamRank> = emptyList(),
+    nflStandings: List<ApTeamRank> = emptyList(),
+    nbaStandings: List<ApTeamRank> = emptyList(),
     currentPlayingChannel: Channel?,
     isOffline: Boolean,
     lastUpdatedTime: String,
@@ -128,7 +130,7 @@ fun HomeScreen(
         )
     }
 
-    fun handleTeamCardClick(team: ApTeamRank, isWomens: Boolean) {
+    fun handleTeamCardClick(team: ApTeamRank, targetLeague: String) {
         coroutineScope.launch {
             val matchedGame = withContext(Dispatchers.Default) {
                 try {
@@ -137,7 +139,7 @@ fun HomeScreen(
                     }
                     ChannelMatchingHelper.findGameForTeam(
                         team = team,
-                        isWomens = isWomens,
+                        targetLeague = targetLeague,
                         allGames = pool,
                         ncaaGames = ncaaFootballData.games
                     )
@@ -151,7 +153,7 @@ fun HomeScreen(
             } else {
                 teamNoGameDialog = TeamNoGameDialogData(
                     team = team,
-                    isWomens = isWomens,
+                    targetLeague = targetLeague,
                     matchedGame = null
                 )
             }
@@ -409,7 +411,7 @@ fun HomeScreen(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "Top 10 Live & Marquee Matchups",
+                        text = "Live & Upcoming Marquee Matchups",
                         color = TvTextMuted,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium
@@ -452,7 +454,7 @@ fun HomeScreen(
                     ) { rankItem ->
                         ApTop20Card(
                             rankItem = rankItem,
-                            onClick = { handleTeamCardClick(rankItem, isWomens = false) }
+                            onClick = { handleTeamCardClick(rankItem, targetLeague = "CFB") }
                         )
                     }
                 }
@@ -479,7 +481,61 @@ fun HomeScreen(
                     ) { rankItem ->
                         ApTop20Card(
                             rankItem = rankItem,
-                            onClick = { handleTeamCardClick(rankItem, isWomens = true) }
+                            onClick = { handleTeamCardClick(rankItem, targetLeague = "NCAAW") }
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
+
+        // 4c. NFL Standings Row
+        if (nflStandings.isNotEmpty()) {
+            item {
+                Text(
+                    text = "NFL Standings",
+                    color = TvTextPrimary,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(
+                        items = nflStandings,
+                        key = { "nfl-${it.rank}-${it.teamId.ifBlank { it.displayName }}" }
+                    ) { rankItem ->
+                        ProTeamStandingsCard(
+                            rankItem = rankItem,
+                            onClick = { handleTeamCardClick(rankItem, targetLeague = "NFL") }
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
+
+        // 4d. NBA Standings Row
+        if (nbaStandings.isNotEmpty()) {
+            item {
+                Text(
+                    text = "NBA Standings",
+                    color = TvTextPrimary,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(
+                        items = nbaStandings,
+                        key = { "nba-${it.rank}-${it.teamId.ifBlank { it.displayName }}" }
+                    ) { rankItem ->
+                        ProTeamStandingsCard(
+                            rankItem = rankItem,
+                            onClick = { handleTeamCardClick(rankItem, targetLeague = "NBA") }
                         )
                     }
                 }
@@ -893,12 +949,16 @@ fun HomeScreen(
 
                     Spacer(modifier = Modifier.height(18.dp))
 
-                    val browseLabel = if (noGameData.isWomens) "Browse NCAAW channels" else "Browse College Sports channels"
-                    val browseCategory = if (noGameData.isWomens) "NCAAW" else "NCAA"
+                    val (browseLabel, browseCategory, browseIcon) = when (noGameData.targetLeague) {
+                        "NCAAW" -> Triple("Browse NCAAW channels", "NCAAW", Icons.Default.SportsBasketball)
+                        "NFL" -> Triple("Browse NFL channels", "NFL", Icons.Default.SportsFootball)
+                        "NBA" -> Triple("Browse NBA channels", "NBA", Icons.Default.SportsBasketball)
+                        else -> Triple("Browse College Sports channels", "NCAA", Icons.Default.SportsFootball)
+                    }
 
                     TvFocusButton(
                         text = browseLabel,
-                        icon = Icons.Default.SportsBasketball,
+                        icon = browseIcon,
                         isPrimary = true,
                         onClick = {
                             teamNoGameDialog = null

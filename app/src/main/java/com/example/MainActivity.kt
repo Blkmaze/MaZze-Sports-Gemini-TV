@@ -177,6 +177,8 @@ class MainActivity : ComponentActivity() {
                 val updateInfo by viewModel.updateInfo.collectAsStateWithLifecycle()
                 val ncaaFootballData by viewModel.ncaaFootballData.collectAsStateWithLifecycle()
                 val ncaaWomensRankings by viewModel.ncaaWomensRankings.collectAsStateWithLifecycle()
+                val nflStandings by viewModel.nflStandings.collectAsStateWithLifecycle()
+                val nbaStandings by viewModel.nbaStandings.collectAsStateWithLifecycle()
                 val weekGames by viewModel.weekGames.collectAsStateWithLifecycle()
                 val channelSearchFilter by viewModel.channelSearchFilter.collectAsStateWithLifecycle()
                 val channelCategoryFilter by viewModel.channelCategoryFilter.collectAsStateWithLifecycle()
@@ -241,6 +243,8 @@ class MainActivity : ComponentActivity() {
                                         channels = channels,
                                         ncaaFootballData = ncaaFootballData,
                                         ncaaWomensRankings = ncaaWomensRankings,
+                                        nflStandings = nflStandings,
+                                        nbaStandings = nbaStandings,
                                         currentPlayingChannel = currentPlayingChannel,
                                         isOffline = isOffline,
                                         lastUpdatedTime = lastUpdatedTime,
@@ -268,7 +272,7 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onFindChannel = { query ->
                                             when (query) {
-                                                "NCAAW", "NCAA" -> viewModel.openChannelsWithFilter(query = "", category = query)
+                                                "NFL", "NBA", "NCAAW", "NCAA" -> viewModel.openChannelsWithFilter(query = "", category = query)
                                                 "" -> viewModel.openChannelsClean()
                                                 else -> viewModel.openChannelsWithFilter(query = query, category = "All")
                                             }

@@ -108,6 +108,12 @@ class TvMainViewModel(application: Application) : AndroidViewModel(application) 
     private val _ncaaWomensRankings = MutableStateFlow<List<ApTeamRank>>(emptyList())
     val ncaaWomensRankings: StateFlow<List<ApTeamRank>> = _ncaaWomensRankings.asStateFlow()
 
+    private val _nflStandings = MutableStateFlow<List<ApTeamRank>>(emptyList())
+    val nflStandings: StateFlow<List<ApTeamRank>> = _nflStandings.asStateFlow()
+
+    private val _nbaStandings = MutableStateFlow<List<ApTeamRank>>(emptyList())
+    val nbaStandings: StateFlow<List<ApTeamRank>> = _nbaStandings.asStateFlow()
+
     private val _channelSearchFilter = MutableStateFlow("")
     val channelSearchFilter: StateFlow<String> = _channelSearchFilter.asStateFlow()
 
@@ -136,11 +142,13 @@ class TvMainViewModel(application: Application) : AndroidViewModel(application) 
             loadChannels()
             startScoreboardPolling()
 
-            // STAGED DATA LOAD: Delay ~2s before fetching AP Top 20 & NCAAW sequentially on Dispatchers.IO
+            // STAGED DATA LOAD: Delay ~2s before fetching AP Top 20, NCAAW, NFL & NBA standings sequentially on Dispatchers.IO
             viewModelScope.launch(Dispatchers.IO + exceptionHandler) {
                 delay(2000L)
                 fetchNcaaFootball()
                 fetchWomensBasketball()
+                fetchNflStandings()
+                fetchNbaStandings()
                 startNcaaPolling()
 
                 // Delay 8 additional seconds before starting heavy multi-league week schedule queries
@@ -462,6 +470,8 @@ class TvMainViewModel(application: Application) : AndroidViewModel(application) 
             while (true) {
                 fetchNcaaFootball()
                 fetchWomensBasketball()
+                fetchNflStandings()
+                fetchNbaStandings()
                 delay(60000)
             }
         }
@@ -472,6 +482,8 @@ class TvMainViewModel(application: Application) : AndroidViewModel(application) 
             fetchScoreboards()
             fetchNcaaFootball()
             fetchWomensBasketball()
+            fetchNflStandings()
+            fetchNbaStandings()
             fetchWeekScoreboards()
         }
     }
@@ -524,15 +536,49 @@ class TvMainViewModel(application: Application) : AndroidViewModel(application) 
                 }
 
             val combined = (todayGames + weekGames + ncaaRankedGames)
-                .distinctBy { it.id.ifBlank { "${it.homeTeam.displayName}-${it.awayTeam.displayName}-${it.startTime}" } }
+                .distinctBy { it.id.ifBlank { "${it.league}-${it.homeTeam.displayName}-${it.awayTeam.displayName}-${it.startTime}" } }
                 .filter { it.state != "post" } // Live or upcoming only
 
-            val hotGames = combined
-                .sortedWith(
-                    compareByDescending<Game> { computeGameHotScore(it) }
-                        .thenBy { it.startTime }
-                )
-                .take(10)
+            val liveFirstByTime = compareBy<Game> { if (it.state.equals("in", ignoreCase = true)) 0 else 1 }
+                .thenBy { it.startTime.ifBlank { "9999-99-99T99:99Z" } }
+                .thenByDescending { computeGameHotScore(it) }
+
+            // Ensure live and upcoming NFL and NBA games are included alongside marquee games
+            val selected = LinkedHashMap<String, Game>()
+            fun gameKey(g: Game): String =
+                g.id.ifBlank { "${g.league}-${g.homeTeam.displayName}-${g.awayTeam.displayName}-${g.startTime}" }
+
+            // 1. Live games across all leagues first (sorted by start time, marquee tiebreaker)
+            combined.filter { it.state.equals("in", ignoreCase = true) }
+                .sortedWith(liveFirstByTime)
+                .forEach { g ->
+                    if (selected.size < 12) selected.putIfAbsent(gameKey(g), g)
+                }
+
+            // 2. Guaranteed upcoming NFL & NBA slots (soonest first) so both leagues are featured in Hot This Week
+            combined.filter { it.league.equals("NFL", ignoreCase = true) }
+                .sortedWith(liveFirstByTime)
+                .take(4)
+                .forEach { g ->
+                    if (selected.size < 12) selected.putIfAbsent(gameKey(g), g)
+                }
+            combined.filter { it.league.equals("NBA", ignoreCase = true) }
+                .sortedWith(liveFirstByTime)
+                .take(4)
+                .forEach { g ->
+                    if (selected.size < 12) selected.putIfAbsent(gameKey(g), g)
+                }
+
+            // 3. Fill remaining slots with top marquee games
+            combined.sortedWith(
+                compareByDescending<Game> { computeGameHotScore(it) }
+                    .thenBy { it.startTime.ifBlank { "9999-99-99T99:99Z" } }
+            ).forEach { g ->
+                if (selected.size < 12) selected.putIfAbsent(gameKey(g), g)
+            }
+
+            // Final Hot This Week order: LIVE first, then by start time
+            val hotGames = selected.values.sortedWith(liveFirstByTime)
 
             _hotThisWeekGames.value = hotGames
         }
@@ -690,6 +736,32 @@ class TvMainViewModel(application: Application) : AndroidViewModel(application) 
                 recomputeHotGames()
             }
         } catch (e: Throwable) {}
+    }
+
+    private suspend fun fetchNflStandings() {
+        try {
+            val result = espnRepo.fetchNflStandings()
+            result.onSuccess { standings ->
+                if (standings.isNotEmpty()) {
+                    _nflStandings.value = standings
+                }
+            }
+        } catch (_: Throwable) {
+            // Keep cached standings or empty state without crashing
+        }
+    }
+
+    private suspend fun fetchNbaStandings() {
+        try {
+            val result = espnRepo.fetchNbaStandings()
+            result.onSuccess { standings ->
+                if (standings.isNotEmpty()) {
+                    _nbaStandings.value = standings
+                }
+            }
+        } catch (_: Throwable) {
+            // Keep cached standings or empty state without crashing
+        }
     }
 
     private fun getMarqueeScore(game: Game): Int {

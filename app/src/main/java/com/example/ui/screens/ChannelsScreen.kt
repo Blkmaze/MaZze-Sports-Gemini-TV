@@ -50,7 +50,7 @@ fun ChannelsScreen(
         selectedFilterChip = if (categoryFilter.isNotBlank()) categoryFilter else "All"
     }
 
-    val filterChips = listOf("All", "Favorites", "ESPN", "NCAAW", "NCAA", "Motorsport", "Soccer", "News", "Other")
+    val filterChips = listOf("All", "Favorites", "NFL", "NBA", "ESPN", "NCAAW", "NCAA", "Motorsport", "Soccer", "News", "Other")
 
     val isFilterActive = localSearchQuery.isNotBlank() || selectedFilterChip != "All"
 

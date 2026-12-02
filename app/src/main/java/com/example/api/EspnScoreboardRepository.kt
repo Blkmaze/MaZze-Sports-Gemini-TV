@@ -211,15 +211,49 @@ class EspnScoreboardRepository(
 
     private fun extractNetwork(comp: JSONObject): String {
         return try {
+            val national = LinkedHashSet<String>()
+            val local = LinkedHashSet<String>()
+
             val broadcasts = comp.optJSONArray("broadcasts")
-            if (broadcasts != null && broadcasts.length() > 0) {
-                val b = broadcasts.optJSONObject(0)
-                val names = b?.optJSONArray("names")
-                if (names != null && names.length() > 0) {
-                    return names.optString(0, "")
+            if (broadcasts != null) {
+                for (i in 0 until broadcasts.length()) {
+                    val b = broadcasts.optJSONObject(i) ?: continue
+                    val market = b.optString("market", "").lowercase(Locale.ROOT)
+                    val names = b.optJSONArray("names") ?: continue
+                    for (j in 0 until names.length()) {
+                        val n = names.optString(j, "").trim()
+                        if (n.isBlank()) continue
+                        if (market == "national" || market.isBlank()) {
+                            national.add(n)
+                        } else {
+                            local.add(n)
+                        }
+                    }
                 }
             }
-            ""
+
+            if (national.isEmpty()) {
+                val geoBroadcasts = comp.optJSONArray("geoBroadcasts")
+                if (geoBroadcasts != null) {
+                    for (i in 0 until geoBroadcasts.length()) {
+                        val gb = geoBroadcasts.optJSONObject(i) ?: continue
+                        val marketType = gb.optJSONObject("market")?.optString("type", "")?.lowercase(Locale.ROOT) ?: ""
+                        val shortName = gb.optJSONObject("media")?.optString("shortName", "")?.trim() ?: ""
+                        if (shortName.isBlank()) continue
+                        if (marketType == "national" || marketType.isBlank()) {
+                            national.add(shortName)
+                        } else {
+                            local.add(shortName)
+                        }
+                    }
+                }
+            }
+
+            when {
+                national.isNotEmpty() -> national.take(2).joinToString(" / ")
+                local.isNotEmpty() -> local.take(2).joinToString(" / ")
+                else -> ""
+            }
         } catch (e: Throwable) {
             ""
         }
@@ -487,6 +521,199 @@ class EspnScoreboardRepository(
                 }
             }
             Result.success(rankings)
+        } catch (e: Throwable) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun fetchNflStandings(): Result<List<ApTeamRank>> =
+        fetchProLeagueStandings(sport = "football", league = "nfl", maxTeams = 20)
+
+    suspend fun fetchNbaStandings(): Result<List<ApTeamRank>> =
+        fetchProLeagueStandings(sport = "basketball", league = "nba", maxTeams = 20)
+
+    private data class ParsedStandingEntry(
+        val teamId: String,
+        val name: String,
+        val displayName: String,
+        val abbreviation: String,
+        val logoUrl: String,
+        val record: String,
+        val wins: Double,
+        val losses: Double,
+        val winPct: Double
+    )
+
+    private fun collectStandingsEntries(node: JSONObject, out: MutableList<JSONObject>) {
+        val standingsObj = node.optJSONObject("standings")
+        val entries = standingsObj?.optJSONArray("entries")
+        if (entries != null) {
+            for (i in 0 until entries.length()) {
+                val entry = entries.optJSONObject(i)
+                if (entry != null) out.add(entry)
+            }
+        }
+        val children = node.optJSONArray("children")
+        if (children != null) {
+            for (i in 0 until children.length()) {
+                val child = children.optJSONObject(i) ?: continue
+                collectStandingsEntries(child, out)
+            }
+        }
+    }
+
+    private fun parseProStandingsJson(body: String, maxTeams: Int): List<ApTeamRank> {
+        val root = JSONObject(body)
+        val rawEntries = mutableListOf<JSONObject>()
+        collectStandingsEntries(root, rawEntries)
+        if (rawEntries.isEmpty()) return emptyList()
+
+        val seenKeys = HashSet<String>()
+        val parsed = mutableListOf<ParsedStandingEntry>()
+
+        for (entry in rawEntries) {
+            val teamObj = entry.optJSONObject("team") ?: continue
+            val teamId = teamObj.optString("id", "").trim()
+            val displayName = teamObj.optString("displayName", "").trim().ifBlank {
+                teamObj.optString("shortDisplayName", "").trim()
+            }
+            if (displayName.isBlank()) continue
+            val dedupKey = teamId.ifBlank { displayName.lowercase(Locale.ROOT) }
+            if (!seenKeys.add(dedupKey)) continue
+
+            val shortName = teamObj.optString("name", "").trim().ifBlank {
+                teamObj.optString("shortDisplayName", displayName).trim()
+            }
+            val abbr = teamObj.optString("abbreviation", "").trim()
+
+            var logoUrl = ""
+            val logos = teamObj.optJSONArray("logos")
+            if (logos != null && logos.length() > 0) {
+                logoUrl = logos.optJSONObject(0)?.optString("href", "")?.trim() ?: ""
+            }
+            if (logoUrl.isBlank()) {
+                logoUrl = teamObj.optString("logo", "").trim()
+            }
+
+            var wins = -1.0
+            var losses = -1.0
+            var ties = 0.0
+            var winPct = -1.0
+            var summary = ""
+
+            val stats = entry.optJSONArray("stats")
+            if (stats != null) {
+                for (s in 0 until stats.length()) {
+                    val stat = stats.optJSONObject(s) ?: continue
+                    val statName = stat.optString("name", "").lowercase(Locale.ROOT)
+                    val statType = stat.optString("type", "").lowercase(Locale.ROOT)
+                    when {
+                        statName == "wins" || statType == "wins" -> {
+                            val v = stat.optDouble("value", Double.NaN)
+                            if (!v.isNaN()) wins = v
+                        }
+                        statName == "losses" || statType == "losses" -> {
+                            val v = stat.optDouble("value", Double.NaN)
+                            if (!v.isNaN()) losses = v
+                        }
+                        statName == "ties" || statType == "ties" -> {
+                            val v = stat.optDouble("value", Double.NaN)
+                            if (!v.isNaN()) ties = v
+                        }
+                        statName == "winpercent" || statType == "winpercent" -> {
+                            val v = stat.optDouble("value", Double.NaN)
+                            if (!v.isNaN()) winPct = v
+                        }
+                        statName == "overall" || statType == "total" -> {
+                            val dv = stat.optString("displayValue", "").trim()
+                            if (dv.isNotBlank() && summary.isBlank()) summary = dv
+                        }
+                    }
+                }
+            }
+
+            val effectiveWins = if (wins >= 0.0) wins else 0.0
+            val effectiveLosses = if (losses >= 0.0) losses else 0.0
+            val totalGames = effectiveWins + effectiveLosses + ties
+            val effectiveWinPct = when {
+                winPct >= 0.0 -> winPct
+                totalGames > 0.0 -> (effectiveWins + 0.5 * ties) / totalGames
+                else -> 0.0
+            }
+
+            val recordText = when {
+                summary.isNotBlank() -> summary
+                wins >= 0.0 && losses >= 0.0 && ties > 0.0 -> "${wins.toInt()}-${losses.toInt()}-${ties.toInt()}"
+                wins >= 0.0 && losses >= 0.0 -> "${wins.toInt()}-${losses.toInt()}"
+                else -> ""
+            }
+
+            parsed.add(
+                ParsedStandingEntry(
+                    teamId = teamId,
+                    name = shortName,
+                    displayName = displayName,
+                    abbreviation = abbr,
+                    logoUrl = logoUrl,
+                    record = recordText,
+                    wins = effectiveWins,
+                    losses = effectiveLosses,
+                    winPct = effectiveWinPct
+                )
+            )
+        }
+
+        return parsed
+            .sortedWith(
+                compareByDescending<ParsedStandingEntry> { it.winPct }
+                    .thenByDescending { it.wins }
+                    .thenBy { it.losses }
+                    .thenBy { it.displayName }
+            )
+            .take(maxTeams)
+            .mapIndexed { idx, item ->
+                ApTeamRank(
+                    rank = idx + 1,
+                    name = item.name,
+                    displayName = item.displayName,
+                    abbreviation = item.abbreviation,
+                    logoUrl = item.logoUrl,
+                    isSec = false,
+                    teamId = item.teamId,
+                    record = item.record
+                )
+            }
+    }
+
+    private suspend fun fetchProLeagueStandings(
+        sport: String,
+        league: String,
+        maxTeams: Int
+    ): Result<List<ApTeamRank>> = withContext(Dispatchers.IO) {
+        try {
+            val urls = listOf(
+                "https://site.api.espn.com/apis/v2/sports/$sport/$league/standings",
+                "https://site.api.espn.com/apis/site/v2/sports/$sport/$league/standings"
+            )
+            for (url in urls) {
+                try {
+                    val req = Request.Builder().url(url).header("User-Agent", "MaZzeSportsTV/1.0").build()
+                    client.newCall(req).execute().use { response ->
+                        if (response.isSuccessful) {
+                            val body = response.body?.string() ?: ""
+                            if (body.isNotBlank()) {
+                                val standings = parseProStandingsJson(body, maxTeams)
+                                if (standings.isNotEmpty()) {
+                                    return@withContext Result.success(standings)
+                                }
+                            }
+                        }
+                    }
+                } catch (_: Throwable) {
+                    // Try fallback URL
+                }
+            }
+            Result.success(emptyList())
         } catch (e: Throwable) {
             Result.failure(e)
         }

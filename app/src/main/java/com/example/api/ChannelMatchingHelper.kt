@@ -204,8 +204,23 @@ object ChannelMatchingHelper {
         "nbc" to (listOf("nbc", "nbc affiliate", "local nbc", "nbc east", "nbc west") + nbcAffiliates),
         "nbc tv" to (listOf("nbc", "nbc affiliate", "local nbc", "nbc east", "nbc west") + nbcAffiliates),
         "nbc network" to (listOf("nbc", "nbc affiliate", "local nbc", "nbc east", "nbc west") + nbcAffiliates),
-        "nbc sports" to listOf("nbc sports", "nbcsn"),
+        "nbc sports" to listOf("nbc sports", "nbcsn", "nbcs bay area", "nbcs boston", "nbcs california", "nbcs chicago", "nbcs philadelphia", "nbcsba", "nbcsb", "nbcsca", "nbcsch", "nbcsp"),
         "nbcsn" to listOf("nbc sports", "nbcsn"),
+        "nbc sports boston" to listOf("nbc sports boston", "nbcs boston", "nbcsb", "nbc sports"),
+        "nbcs boston" to listOf("nbc sports boston", "nbcs boston", "nbcsb", "nbc sports"),
+        "nbcsb" to listOf("nbc sports boston", "nbcs boston", "nbcsb", "nbc sports"),
+        "nbc sports bay area" to listOf("nbc sports bay area", "nbcs bay area", "nbcsba", "nbc sports"),
+        "nbcs bay area" to listOf("nbc sports bay area", "nbcs bay area", "nbcsba", "nbc sports"),
+        "nbcsba" to listOf("nbc sports bay area", "nbcs bay area", "nbcsba", "nbc sports"),
+        "nbc sports california" to listOf("nbc sports california", "nbcs california", "nbcsca", "nbc sports"),
+        "nbcs california" to listOf("nbc sports california", "nbcs california", "nbcsca", "nbc sports"),
+        "nbcsca" to listOf("nbc sports california", "nbcs california", "nbcsca", "nbc sports"),
+        "nbc sports philadelphia" to listOf("nbc sports philadelphia", "nbcs philadelphia", "nbcsp", "nbc sports"),
+        "nbcs philadelphia" to listOf("nbc sports philadelphia", "nbcs philadelphia", "nbcsp", "nbc sports"),
+        "nbcsp" to listOf("nbc sports philadelphia", "nbcs philadelphia", "nbcsp", "nbc sports"),
+        "nbc sports chicago" to listOf("nbc sports chicago", "nbcs chicago", "nbcsch", "chsn", "chicago sports network", "nbc sports"),
+        "nbcs chicago" to listOf("nbc sports chicago", "nbcs chicago", "nbcsch", "chsn", "chicago sports network", "nbc sports"),
+        "nbcsch" to listOf("nbc sports chicago", "nbcs chicago", "nbcsch", "chsn", "chicago sports network", "nbc sports"),
         "peacock" to listOf("peacock"),
         "paramount" to listOf("paramount plus", "paramount+", "paramount"),
         "paramount+" to listOf("paramount plus", "paramount+", "paramount"),
@@ -220,17 +235,139 @@ object ChannelMatchingHelper {
         "cw network" to (listOf("the cw", "cw", "cw east", "cw west", "local cw") + cwAffiliates),
         "usa" to listOf("usa network"),
         "usa network" to listOf("usa network"),
-        "nfl network" to listOf("nfl network", "nfl net"),
-        "nfl" to listOf("nfl network", "nfl net"),
-        "nba tv" to listOf("nba tv", "nbatv"),
+        "nfl network" to listOf("nfl network", "nfl net", "nfln"),
+        "nfln" to listOf("nfl network", "nfl net", "nfln"),
+        "nfl net" to listOf("nfl network", "nfl net", "nfln"),
+        "nfl" to listOf("nfl network", "nfl net", "nfln"),
+        "nba tv" to listOf("nba tv", "nbatv", "nba network"),
+        "nbatv" to listOf("nba tv", "nbatv", "nba network"),
         "golf" to listOf("golf channel"),
         "golf channel" to listOf("golf channel"),
         "mlb network" to listOf("mlb network", "mlbn"),
         "nhl network" to listOf("nhl network", "nhln"),
-        "prime video" to listOf("prime video", "amazon prime"),
+        "prime video" to listOf("prime video", "amazon prime video", "amazon prime", "amazon"),
+        "amazon" to listOf("prime video", "amazon prime video", "amazon prime", "amazon"),
+        "amazon prime" to listOf("prime video", "amazon prime video", "amazon prime", "amazon"),
+        "amazon prime video" to listOf("prime video", "amazon prime video", "amazon prime", "amazon"),
+        "netflix" to listOf("netflix"),
         "apple tv" to listOf("apple tv", "apple tv plus"),
         "apple tv+" to listOf("apple tv", "apple tv plus"),
-        "longhorn network" to listOf("longhorn network", "lhn")
+        "longhorn network" to listOf("longhorn network", "lhn"),
+        "fanduel sports network" to listOf("fanduel sports network", "fanduel sports", "fanduel sn", "fdsn", "fanduel", "bally sports", "bally"),
+        "fanduel sn" to listOf("fanduel sports network", "fanduel sports", "fanduel sn", "fdsn", "fanduel", "bally sports", "bally"),
+        "fanduel sports" to listOf("fanduel sports network", "fanduel sports", "fanduel sn", "fdsn", "fanduel", "bally sports", "bally"),
+        "fdsn" to listOf("fanduel sports network", "fanduel sports", "fanduel sn", "fdsn", "fanduel", "bally sports", "bally"),
+        "fanduel" to listOf("fanduel sports network", "fanduel sports", "fanduel sn", "fdsn", "fanduel", "bally sports", "bally"),
+        "bally sports" to listOf("bally sports", "bally", "fanduel sports network", "fanduel sports", "fanduel sn", "fdsn"),
+        "bally" to listOf("bally sports", "bally", "fanduel sports network", "fanduel sports", "fanduel sn", "fdsn"),
+        "msg" to listOf("msg", "msg network", "msg 2", "msg2", "msg sportsnet", "msgsn"),
+        "msg network" to listOf("msg", "msg network", "msg 2", "msg2", "msg sportsnet", "msgsn"),
+        "msg sportsnet" to listOf("msg sportsnet", "msgsn", "msg", "msg network"),
+        "msgsn" to listOf("msg sportsnet", "msgsn", "msg", "msg network"),
+        "yes" to listOf("yes network", "yes tv", "yes"),
+        "yes network" to listOf("yes network", "yes tv", "yes"),
+        "spectrum sportsnet" to listOf("spectrum sportsnet", "spectrum sports", "specsn", "sportsnet la", "sportsnet"),
+        "specsn" to listOf("spectrum sportsnet", "spectrum sports", "specsn", "sportsnet la"),
+        "sportsnet la" to listOf("sportsnet la", "spectrum sportsnet", "specsn"),
+        "sportsnet" to listOf("sportsnet", "spectrum sportsnet", "sn 1", "sn one"),
+        "monumental" to listOf("monumental sports network", "monumental sports", "monumental", "mnmt", "nbc sports washington"),
+        "monumental sports" to listOf("monumental sports network", "monumental sports", "monumental", "mnmt", "nbc sports washington"),
+        "monumental sports network" to listOf("monumental sports network", "monumental sports", "monumental", "mnmt", "nbc sports washington"),
+        "mnmt" to listOf("monumental sports network", "monumental sports", "monumental", "mnmt", "nbc sports washington"),
+        "altitude" to listOf("altitude sports", "altitude tv", "altitude"),
+        "altitude sports" to listOf("altitude sports", "altitude tv", "altitude"),
+        "altitude tv" to listOf("altitude sports", "altitude tv", "altitude"),
+        "space city" to listOf("space city home network", "space city", "schn"),
+        "space city home network" to listOf("space city home network", "space city", "schn"),
+        "schn" to listOf("space city home network", "space city", "schn"),
+        "chsn" to listOf("chsn", "chicago sports network", "nbc sports chicago"),
+        "chicago sports network" to listOf("chsn", "chicago sports network", "nbc sports chicago"),
+        "nesn" to listOf("nesn", "nesn plus"),
+        "nesn+" to listOf("nesn plus", "nesn"),
+        "nesn plus" to listOf("nesn plus", "nesn"),
+        "masn" to listOf("masn", "masn 2", "masn2"),
+        "masn2" to listOf("masn 2", "masn2", "masn"),
+        "masn 2" to listOf("masn 2", "masn2", "masn"),
+        "tsn" to listOf("tsn", "tsn 1", "tsn 2", "tsn 3", "tsn 4", "tsn 5"),
+        "kjzz" to listOf("kjzz"),
+        "azfamily" to listOf("azfamily", "3tv", "kpho", "ktvk"),
+        "3tv" to listOf("3tv", "azfamily", "ktvk"),
+        "gcsen" to listOf("gcsen", "gulf coast sports"),
+        "mavstv" to listOf("mavstv", "kfaa"),
+        "rip city" to listOf("rip city", "rip city tv", "katu 2"),
+        "rip city tv" to listOf("rip city", "rip city tv", "katu 2"),
+        "root sports" to listOf("root sports", "root")
+    )
+
+    // League-scoped NFL team aliases (used only for NFL games so mascots never collide with college)
+    private val nflTeamAliases: Map<String, List<String>> = mapOf(
+        "arizona cardinals" to listOf("arizona cardinals", "cardinals", "arizona"),
+        "atlanta falcons" to listOf("atlanta falcons", "falcons", "atlanta"),
+        "baltimore ravens" to listOf("baltimore ravens", "ravens", "baltimore"),
+        "buffalo bills" to listOf("buffalo bills", "bills", "buffalo"),
+        "carolina panthers" to listOf("carolina panthers", "panthers", "carolina"),
+        "chicago bears" to listOf("chicago bears", "bears", "chicago"),
+        "cincinnati bengals" to listOf("cincinnati bengals", "bengals", "cincinnati"),
+        "cleveland browns" to listOf("cleveland browns", "browns", "cleveland"),
+        "dallas cowboys" to listOf("dallas cowboys", "cowboys", "dallas"),
+        "denver broncos" to listOf("denver broncos", "broncos", "denver"),
+        "detroit lions" to listOf("detroit lions", "lions", "detroit"),
+        "green bay packers" to listOf("green bay packers", "packers", "green bay"),
+        "houston texans" to listOf("houston texans", "texans", "houston"),
+        "indianapolis colts" to listOf("indianapolis colts", "colts", "indianapolis"),
+        "jacksonville jaguars" to listOf("jacksonville jaguars", "jaguars", "jags", "jacksonville"),
+        "kansas city chiefs" to listOf("kansas city chiefs", "chiefs", "kansas city", "kc chiefs"),
+        "las vegas raiders" to listOf("las vegas raiders", "raiders", "las vegas"),
+        "los angeles chargers" to listOf("los angeles chargers", "la chargers", "chargers"),
+        "los angeles rams" to listOf("los angeles rams", "la rams", "rams"),
+        "miami dolphins" to listOf("miami dolphins", "dolphins", "miami"),
+        "minnesota vikings" to listOf("minnesota vikings", "vikings", "minnesota"),
+        "new england patriots" to listOf("new england patriots", "patriots", "pats", "new england"),
+        "new orleans saints" to listOf("new orleans saints", "saints", "new orleans"),
+        "new york giants" to listOf("new york giants", "ny giants", "giants"),
+        "new york jets" to listOf("new york jets", "ny jets", "jets"),
+        "philadelphia eagles" to listOf("philadelphia eagles", "eagles", "philadelphia", "philly"),
+        "pittsburgh steelers" to listOf("pittsburgh steelers", "steelers", "pittsburgh"),
+        "san francisco 49ers" to listOf("san francisco 49ers", "49ers", "niners", "san francisco", "sf 49ers"),
+        "seattle seahawks" to listOf("seattle seahawks", "seahawks", "seattle"),
+        "tampa bay buccaneers" to listOf("tampa bay buccaneers", "buccaneers", "bucs", "tampa bay"),
+        "tennessee titans" to listOf("tennessee titans", "titans", "tennessee"),
+        "washington commanders" to listOf("washington commanders", "commanders", "washington")
+    )
+
+    // League-scoped NBA team aliases (used only for NBA games so mascots never collide with college)
+    private val nbaTeamAliases: Map<String, List<String>> = mapOf(
+        "atlanta hawks" to listOf("atlanta hawks", "hawks", "atlanta"),
+        "boston celtics" to listOf("boston celtics", "celtics", "boston"),
+        "brooklyn nets" to listOf("brooklyn nets", "nets", "brooklyn"),
+        "charlotte hornets" to listOf("charlotte hornets", "hornets", "charlotte"),
+        "chicago bulls" to listOf("chicago bulls", "bulls", "chicago"),
+        "cleveland cavaliers" to listOf("cleveland cavaliers", "cavaliers", "cavs", "cleveland"),
+        "dallas mavericks" to listOf("dallas mavericks", "mavericks", "mavs", "dallas"),
+        "denver nuggets" to listOf("denver nuggets", "nuggets", "denver"),
+        "detroit pistons" to listOf("detroit pistons", "pistons", "detroit"),
+        "golden state warriors" to listOf("golden state warriors", "warriors", "golden state", "gsw"),
+        "houston rockets" to listOf("houston rockets", "rockets", "houston"),
+        "indiana pacers" to listOf("indiana pacers", "pacers", "indiana"),
+        "la clippers" to listOf("la clippers", "los angeles clippers", "clippers"),
+        "los angeles clippers" to listOf("los angeles clippers", "la clippers", "clippers"),
+        "los angeles lakers" to listOf("los angeles lakers", "la lakers", "lakers"),
+        "memphis grizzlies" to listOf("memphis grizzlies", "grizzlies", "memphis"),
+        "miami heat" to listOf("miami heat", "heat", "miami"),
+        "milwaukee bucks" to listOf("milwaukee bucks", "bucks", "milwaukee"),
+        "minnesota timberwolves" to listOf("minnesota timberwolves", "timberwolves", "wolves", "minnesota"),
+        "new orleans pelicans" to listOf("new orleans pelicans", "pelicans", "pels", "new orleans"),
+        "new york knicks" to listOf("new york knicks", "ny knicks", "knicks"),
+        "oklahoma city thunder" to listOf("oklahoma city thunder", "thunder", "oklahoma city", "okc"),
+        "orlando magic" to listOf("orlando magic", "magic", "orlando"),
+        "philadelphia 76ers" to listOf("philadelphia 76ers", "76ers", "sixers", "philadelphia"),
+        "phoenix suns" to listOf("phoenix suns", "suns", "phoenix"),
+        "portland trail blazers" to listOf("portland trail blazers", "trail blazers", "blazers", "portland"),
+        "sacramento kings" to listOf("sacramento kings", "kings", "sacramento"),
+        "san antonio spurs" to listOf("san antonio spurs", "spurs", "san antonio"),
+        "toronto raptors" to listOf("toronto raptors", "raptors", "toronto"),
+        "utah jazz" to listOf("utah jazz", "jazz", "utah"),
+        "washington wizards" to listOf("washington wizards", "wizards", "washington")
     )
 
     // School-to-school aliases and specific team nicknames (NO TV network names, NO ambiguous 2-letter codes)
@@ -416,7 +553,9 @@ object ChannelMatchingHelper {
 
     private val compactNetworkTokens = setOf(
         "espnu", "espnews", "espnw", "secn", "accn", "accnx", "cbssn", "nbcsn",
-        "mlbn", "nhln", "nbatv", "trutv", "msnbc", "cnbc"
+        "mlbn", "nhln", "nbatv", "nfln", "trutv", "msnbc", "cnbc",
+        "fdsn", "msgsn", "mnmt", "schn", "chsn", "nesn", "masn", "specsn",
+        "nbcsba", "nbcsb", "nbcsca", "nbcsch", "nbcsp", "redzone"
     )
 
     private val majorBroadcastNetworks = listOf("abc", "cbs", "nbc", "fox", "cw", "espn", "tnt", "tbs", "fs 1", "fs 2")
@@ -510,7 +649,7 @@ object ChannelMatchingHelper {
     private val highQualityRawRegex = Regex("(?i)(?<![a-z0-9])(4k|uhd|fhd|1080p|hd)(?![a-z0-9])")
     private val rankPrefixRegex = Regex("^#\\d+\\s+")
     private val majorBroadcastQuickRegex = Regex(
-        "(?i)(?<![a-z])(abc|cbs|nbc|fox|cw|espn|sec|acc|btn|fs1|fs2|tbs|tnt|trutv|peacock|paramount|big\\s*ten|waga|wsb|wxia|wanf|wgcl|wupa|wabc|kabc|wcbs|kcbs|wnbc|knbc|wnyw|kttv|wfld|wls|wbbm|wmaq)(?![a-z])"
+        "(?i)(?<![a-z])(abc|cbs|nbc|fox|cw|espn|sec|acc|btn|fs1|fs2|tbs|tnt|trutv|peacock|paramount|big\\s*ten|nfl|nba|redzone|red\\s*zone|sunday\\s*ticket|league\\s*pass|game\\s*pass|prime\\s*video|amazon\\s*prime|netflix|fanduel|bally|msg|yes\\s*network|nesn|masn|altitude|monumental|spectrum\\s*sports|space\\s*city|chsn|nbcsn|nbc\\s*sports|waga|wsb|wxia|wanf|wgcl|wupa|wabc|kabc|wcbs|kcbs|wnbc|knbc|wnyw|kttv|wfld|wls|wbbm|wmaq)(?![a-z])"
     )
 
     // Thread-safe caches
@@ -818,6 +957,15 @@ object ChannelMatchingHelper {
             "foxsports" -> return listOf("fox", "sports")
             "foxsport" -> return listOf("fox", "sport")
             "espntv" -> return listOf("espn", "tv")
+            "nflnetwork" -> return listOf("nfl", "network")
+            "nflredzone" -> return listOf("nfl", "redzone")
+            "sundayticket" -> return listOf("sunday", "ticket")
+            "leaguepass" -> return listOf("league", "pass")
+            "gamepass" -> return listOf("game", "pass")
+            "primevideo" -> return listOf("prime", "video")
+            "amazonprime" -> return listOf("amazon", "prime")
+            "fanduelsports" -> return listOf("fanduel", "sports")
+            "ballysports" -> return listOf("bally", "sports")
         }
 
         // Glued major network + market/direction/callsign/tag (e.g. abcatl -> abc atl, abcnews -> abc news, cbsatl -> cbs atl)
@@ -906,7 +1054,14 @@ object ChannelMatchingHelper {
         val qLower = qTrim.lowercase(Locale.ROOT)
         val qNorm = normalizeChannelName(qTrim)
 
-        val isKnownBroadcaster = networkSynonyms.containsKey(qLower) || networkSynonyms.containsKey(qNorm)
+        val qNetParts = qLower.split("/", ",", ";", "|").map { it.trim() }.filter { it.isNotBlank() }
+        val isKnownBroadcaster = networkSynonyms.containsKey(qLower) ||
+                networkSynonyms.containsKey(qNorm) ||
+                (qNetParts.isNotEmpty() && qNetParts.all { p ->
+                    val pNorm = normalizeChannelName(p)
+                    val pKey = canonicalNetworkKey(p)
+                    networkSynonyms.containsKey(p) || networkSynonyms.containsKey(pNorm) || networkSynonyms.containsKey(pKey)
+                })
         if (isKnownBroadcaster) {
             if (!qLower.contains("news") && meta.matchedNonSportsPhraseName != null) {
                 return false
@@ -924,7 +1079,10 @@ object ChannelMatchingHelper {
             .filter { it.length >= 3 }
 
         for (part in parts) {
-            val aliases = getSchoolAliasesForName(part)
+            val aliases = LinkedHashSet<String>()
+            aliases.addAll(getSchoolAliasesForName(part))
+            nflTeamAliases[part]?.let { aliases.addAll(it) }
+            nbaTeamAliases[part]?.let { aliases.addAll(it) }
             if (aliases.any { alias ->
                     alias.length >= 3 && (matchesSchoolPhrase(normName, alias) || matchesSchoolPhrase(normGroup, alias))
                 }
@@ -964,6 +1122,36 @@ object ChannelMatchingHelper {
             var list: List<Channel> = when (selectedFilterChip) {
                 "All" -> channels
                 "Favorites" -> channels.filter { it.isFavorite }
+                "NFL" -> channels.filter { ch ->
+                    val meta = getOrBuildChannelMeta(ch)
+                    val name = meta.normName
+                    val grp = meta.normGroup
+                    "nfl" in meta.nameTokens || "nfl" in meta.groupTokens ||
+                            "nfln" in meta.nameTokens || "nfln" in meta.groupTokens ||
+                            "redzone" in meta.nameTokens || "redzone" in meta.groupTokens ||
+                            containsWordFast(name, meta.nameTokens, "red zone") ||
+                            containsWordFast(grp, meta.groupTokens, "red zone") ||
+                            containsWordFast(name, meta.nameTokens, "sunday ticket") ||
+                            containsWordFast(grp, meta.groupTokens, "sunday ticket") ||
+                            containsWordFast(name, meta.nameTokens, "game pass") ||
+                            containsWordFast(grp, meta.groupTokens, "game pass") ||
+                            containsWordFast(name, meta.nameTokens, "nfl network") ||
+                            containsWordFast(grp, meta.groupTokens, "nfl network")
+                }
+                "NBA" -> channels.filter { ch ->
+                    val meta = getOrBuildChannelMeta(ch)
+                    val name = meta.normName
+                    val grp = meta.normGroup
+                    val isWnba = "wnba" in meta.nameTokens || "wnba" in meta.groupTokens
+                    !isWnba && (
+                            "nba" in meta.nameTokens || "nba" in meta.groupTokens ||
+                                    "nbatv" in meta.nameTokens || "nbatv" in meta.groupTokens ||
+                                    containsWordFast(name, meta.nameTokens, "nba tv") ||
+                                    containsWordFast(grp, meta.groupTokens, "nba tv") ||
+                                    containsWordFast(name, meta.nameTokens, "league pass") ||
+                                    containsWordFast(grp, meta.groupTokens, "league pass")
+                            )
+                }
                 "NCAAW" -> channels.filter { ch ->
                     val meta = getOrBuildChannelMeta(ch)
                     val name = meta.normName
@@ -1049,6 +1237,35 @@ object ChannelMatchingHelper {
         return result.toList()
     }
 
+    private fun getTeamAliasesForLeague(name: String, league: String): List<String> {
+        val cleaned = cleanTeamText(name)
+        if (cleaned.isBlank()) return emptyList()
+        val isNfl = league == "nfl" || league.startsWith("nfl ")
+        val isNba = league == "nba" || league.startsWith("nba ")
+        if (!isNfl && !isNba) {
+            return getSchoolAliasesForName(cleaned)
+        }
+        val map = if (isNfl) nflTeamAliases else nbaTeamAliases
+        val result = LinkedHashSet<String>()
+        result.add(cleaned)
+        val normalized = normalizeChannelName(cleaned)
+        if (normalized.isNotBlank()) result.add(normalized)
+        map[cleaned]?.let { result.addAll(it) }
+        if (result.size <= 2) {
+            for ((key, list) in map) {
+                if (cleaned == key || list.any { it == cleaned }) {
+                    result.addAll(list)
+                }
+            }
+        }
+        val words = cleaned.split(' ').filter { it.isNotBlank() }
+        if (words.size >= 2) {
+            val nickname = words.last()
+            if (nickname.length >= 4) result.add(nickname)
+        }
+        return result.toList()
+    }
+
     /**
      * Returns true when [text] refers to [school] without being a different school
      * (e.g., "georgia bulldogs" matches "georgia", and "georgia tech vs georgia" matches "georgia",
@@ -1129,6 +1346,24 @@ object ChannelMatchingHelper {
                 else -> when {
                     networkSynonyms.containsKey(trimmed) -> trimmed
                     networkSynonyms.containsKey(norm) -> norm
+                    trimmed.startsWith("fanduel") || norm.startsWith("fanduel") || trimmed.startsWith("fdsn") || norm.startsWith("fdsn") -> "fanduel sports network"
+                    trimmed.startsWith("bally") || norm.startsWith("bally") -> "bally sports"
+                    trimmed.startsWith("nbcs ") || norm.startsWith("nbcs ") || trimmed.startsWith("nbc sports ") || norm.startsWith("nbc sports ") -> {
+                        when {
+                            norm.contains("boston") -> "nbc sports boston"
+                            norm.contains("bay area") -> "nbc sports bay area"
+                            norm.contains("california") -> "nbc sports california"
+                            norm.contains("philadelphia") -> "nbc sports philadelphia"
+                            norm.contains("chicago") -> "nbc sports chicago"
+                            else -> "nbc sports"
+                        }
+                    }
+                    trimmed.contains("prime video") || trimmed.contains("amazon") -> "prime video"
+                    trimmed.startsWith("msg") || norm.startsWith("msg") -> "msg"
+                    trimmed.startsWith("monumental") || norm.startsWith("monumental") -> "monumental sports network"
+                    trimmed.startsWith("altitude") || norm.startsWith("altitude") -> "altitude sports"
+                    trimmed.startsWith("space city") || norm.startsWith("space city") -> "space city home network"
+                    trimmed.startsWith("spectrum sports") || norm.startsWith("spectrum sports") -> "spectrum sportsnet"
                     else -> trimmed
                 }
             }
@@ -1436,7 +1671,8 @@ object ChannelMatchingHelper {
         aAliases: List<String>,
         hAbbr: String,
         aAbbr: String,
-        broadcasterRaw: String
+        broadcasterRaw: String,
+        league: String = ""
     ): Set<String> {
         val triggers = HashSet<String>(64)
 
@@ -1457,6 +1693,12 @@ object ChannelMatchingHelper {
         }
         if (hAbbr.length >= 3 && hAbbr !in blockedAbbrTokens) triggers.add(hAbbr)
         if (aAbbr.length >= 3 && aAbbr !in blockedAbbrTokens) triggers.add(aAbbr)
+
+        if (league == "nfl" || league.startsWith("nfl ")) {
+            triggers.add("redzone")
+            triggers.add("sunday")
+            triggers.add("ticket")
+        }
 
         if (broadcasterRaw.isNotBlank()) {
             val parts = broadcasterRaw.lowercase(Locale.ROOT)
@@ -1519,13 +1761,15 @@ object ChannelMatchingHelper {
             val aAbbr = awayAbbr.trim().lowercase(Locale.ROOT)
             val league = leagueOrSport.trim().lowercase(Locale.ROOT)
 
-            val hAliases = getSchoolAliasesForName(hClean)
-            val aAliases = getSchoolAliasesForName(aClean)
+            val isNfl = league == "nfl" || league.startsWith("nfl ")
+            val isNba = league == "nba" || league.startsWith("nba ")
+            val hAliases = getTeamAliasesForLeague(hClean, league)
+            val aAliases = getTeamAliasesForLeague(aClean, league)
             val isWbb = league.contains("ncaaw") || league.contains("women") || league.contains("wbb")
             val isLocalBcastGame = hasLocalBroadcastInBroadcaster(net)
 
             // Step 1: Cheap pre-filter via inverted token index (only score channels containing a team/network/affiliate token)
-            val triggerTokens = collectPrefilterTriggerTokens(hAliases, aAliases, hAbbr, aAbbr, net)
+            val triggerTokens = collectPrefilterTriggerTokens(hAliases, aAliases, hAbbr, aAbbr, net, league)
             val candidateIndices = LinkedHashSet<Int>()
             for (tok in triggerTokens) {
                 val arr = index.tokenToIndices[tok] ?: continue
@@ -1570,6 +1814,16 @@ object ChannelMatchingHelper {
                 val hasNetwork = netScore > 0
                 val hasLocalBroadcastNameMatch = isLocalBcastGame && netScore >= 400
 
+                // Prevent cross-league bleed for NBA/NFL (e.g. WNBA/NCAAW channels for NBA, CFB/NCAA for NFL)
+                if (!hasLocalBroadcastNameMatch) {
+                    if (isNba && ("wnba" in meta.combinedTokens || "ncaaw" in meta.combinedTokens || "ncaam" in meta.combinedTokens)) {
+                        continue
+                    }
+                    if (isNfl && ("cfb" in meta.combinedTokens || "ncaa" in meta.combinedTokens || "cfl" in meta.combinedTokens)) {
+                        continue
+                    }
+                }
+
                 // For non-local-broadcast matches, also reject news/non-sports groups and wrong-sport groups.
                 // Local broadcast channels (ABC/CBS/NBC/FOX/CW) live in general/entertainment groups and
                 // must NEVER be dropped because of group-level sports filters.
@@ -1588,18 +1842,32 @@ object ChannelMatchingHelper {
                 val hasBothTeams = hasHome && hasAway
                 val hasOneTeam = hasHome || hasAway
 
-                // STRICT RULE: Must match EITHER both teams, the game's broadcaster, OR one of the two teams.
+                // Extra NFL package candidates: NFL RedZone and NFL Sunday Ticket
+                val isNflSundayTicket = isNfl && (
+                        containsWordFast(meta.normName, meta.nameTokens, "sunday ticket") ||
+                                containsWordFast(meta.normGroup, meta.groupTokens, "sunday ticket")
+                        )
+                val isNflRedZone = isNfl && (
+                        "redzone" in meta.nameTokens ||
+                                containsWordFast(meta.normName, meta.nameTokens, "red zone")
+                        )
+                val isNflPackageCandidate = isNflSundayTicket || isNflRedZone
+
+                // STRICT RULE: Must match EITHER both teams, the game's broadcaster, NFL RedZone/Sunday Ticket (for NFL), OR one of the two teams.
                 // NEVER fall back to random sports channels or Red Bull TV.
-                if (!hasBothTeams && !hasNetwork && !hasOneTeam) continue
+                if (!hasBothTeams && !hasNetwork && !hasOneTeam && !isNflPackageCandidate) continue
 
                 var score: Int
                 val reason: String
 
                 when {
-                    // Tier 1: Event-style channel listing BOTH teams (always ranks above network-only)
+                    // Tier 1: Event-style channel listing BOTH teams (e.g. NBA 01 / NBA League Pass / NFL Game Pass / Sunday Ticket with both teams)
                     hasBothTeams -> {
                         score = 1000
                         if (hasNetwork) score += 150
+                        val isProPassFeed = (isNba && ("nba" in meta.combinedTokens || containsWordFast(meta.normName, meta.nameTokens, "league pass") || containsWordFast(meta.normGroup, meta.groupTokens, "league pass"))) ||
+                                (isNfl && ("nfl" in meta.combinedTokens || isNflSundayTicket || containsWordFast(meta.normName, meta.nameTokens, "game pass") || containsWordFast(meta.normGroup, meta.groupTokens, "game pass")))
+                        if (isProPassFeed) score += 30
                         reason = if (hasNetwork) "Both teams + network" else "Both teams event"
                     }
                     // Tier 2: Exact network or local affiliate for the game's broadcaster
@@ -1613,6 +1881,15 @@ object ChannelMatchingHelper {
                             else -> "Network group"
                         }
                     }
+                    // Tier 2b: Extra NFL package candidates (NFL Sunday Ticket & NFL RedZone)
+                    isNflSundayTicket -> {
+                        score = if (hasOneTeam) 380 else 320
+                        reason = if (hasOneTeam) "NFL Sunday Ticket + team" else "NFL Sunday Ticket"
+                    }
+                    isNflRedZone -> {
+                        score = 300
+                        reason = "NFL RedZone"
+                    }
                     // Tier 3: One-team channel
                     else -> {
                         score = if (maxOf(homeMatchLevel, awayMatchLevel) >= 2) 220 else 120
@@ -1621,9 +1898,10 @@ object ChannelMatchingHelper {
                 }
 
                 // League / Women's basketball bonus (only when already qualified)
-                if (league.isNotBlank() && (
-                            containsWordFast(meta.normName, meta.nameTokens, league) ||
-                                    containsWordFast(meta.normGroup, meta.groupTokens, league)
+                val primaryLeagueToken = league.substringBefore(' ')
+                if (primaryLeagueToken.isNotBlank() && (
+                            containsWordFast(meta.normName, meta.nameTokens, primaryLeagueToken) ||
+                                    containsWordFast(meta.normGroup, meta.groupTokens, primaryLeagueToken)
                             )
                 ) {
                     score += 20
@@ -1805,10 +2083,25 @@ object ChannelMatchingHelper {
         allGames: List<Game>,
         ncaaGames: List<NcaaGame> = emptyList()
     ): Game? {
+        return findGameForTeam(
+            team = team,
+            targetLeague = if (isWomens) "NCAAW" else "CFB",
+            allGames = allGames,
+            ncaaGames = ncaaGames
+        )
+    }
+
+    fun findGameForTeam(
+        team: ApTeamRank,
+        targetLeague: String,
+        allGames: List<Game>,
+        ncaaGames: List<NcaaGame> = emptyList()
+    ): Game? {
         return try {
-            val ncaaConverted = if (isWomens) {
-                emptyList()
-            } else {
+            val targetUpper = targetLeague.trim().uppercase(Locale.ROOT)
+            val isProLeague = targetUpper == "NFL" || targetUpper == "NBA"
+
+            val ncaaConverted = if (targetUpper == "CFB") {
                 ncaaGames.map { n ->
                     Game(
                         id = n.id,
@@ -1826,6 +2119,8 @@ object ChannelMatchingHelper {
                         network = n.network
                     )
                 }
+            } else {
+                emptyList()
             }
 
             val pool = (allGames + ncaaConverted).distinctBy {
@@ -1833,16 +2128,19 @@ object ChannelMatchingHelper {
             }
 
             // Strict sport/league gate:
-            // - Women's Top 20 -> ONLY NCAAW women's basketball
-            // - Men's/Football Top 20 -> ONLY CFB college football
+            // - NFL -> ONLY NFL (never CFB)
+            // - NBA -> ONLY NBA (never NCAAM, NCAAW, or WNBA)
+            // - NCAAW -> ONLY NCAAW women's basketball
+            // - CFB -> ONLY CFB college football
             val filteredGames = pool.filter { g ->
                 val leagueLower = g.league.lowercase(Locale.ROOT)
                 val sportLower = g.sport.lowercase(Locale.ROOT)
-                if (isWomens) {
-                    leagueLower == "ncaaw" || leagueLower == "womens-college-basketball" ||
+                when (targetUpper) {
+                    "NFL" -> leagueLower == "nfl"
+                    "NBA" -> leagueLower == "nba"
+                    "NCAAW" -> leagueLower == "ncaaw" || leagueLower == "womens-college-basketball" ||
                             (sportLower == "basketball" && (leagueLower.contains("women") || leagueLower.contains("wbb")))
-                } else {
-                    leagueLower == "cfb" || leagueLower == "college-football" || leagueLower == "ncaa football"
+                    else -> leagueLower == "cfb" || leagueLower == "college-football" || leagueLower == "ncaa football"
                 }
             }
 
@@ -1856,17 +2154,24 @@ object ChannelMatchingHelper {
             }
             val tAbbr = team.abbreviation.trim().lowercase(Locale.ROOT)
 
-            val schoolNames = mutableSetOf<String>()
-            if (tDisplay.isNotBlank()) schoolNames.add(tDisplay)
-            schoolAliases[tDisplay]?.let { aliases ->
-                aliases.forEach { alias ->
-                    // Only keep school-level aliases (avoid ambiguous mascots like "tigers" or "bulldogs")
-                    if (alias !in setOf("bulldogs", "tigers", "wildcats", "bears", "eagles", "cardinals", "cougars", "aggies", "panthers", "owls", "huskies")) {
-                        schoolNames.add(alias)
+            val candidateNames = mutableSetOf<String>()
+            if (tDisplay.isNotBlank()) candidateNames.add(tDisplay)
+            if (isProLeague) {
+                if (tName.isNotBlank() && tName.length >= 4) candidateNames.add(tName)
+                val proMap = if (targetUpper == "NFL") nflTeamAliases else nbaTeamAliases
+                proMap[tDisplay]?.let { candidateNames.addAll(it) }
+                proMap[tFull]?.let { candidateNames.addAll(it) }
+            } else {
+                schoolAliases[tDisplay]?.let { aliases ->
+                    aliases.forEach { alias ->
+                        // Only keep school-level aliases (avoid ambiguous mascots like "tigers" or "bulldogs")
+                        if (alias !in setOf("bulldogs", "tigers", "wildcats", "bears", "eagles", "cardinals", "cougars", "aggies", "panthers", "owls", "huskies")) {
+                            candidateNames.add(alias)
+                        }
                     }
                 }
             }
-            val uniqueMascot = uniqueMascotAliases[tDisplay]
+            val uniqueMascot = if (isProLeague) null else uniqueMascotAliases[tDisplay]
 
             fun scoreSide(sideId: String, sideDisplayRaw: String, sideAbbr: String): Int {
                 val sId = sideId.trim().lowercase(Locale.ROOT)
@@ -1878,16 +2183,19 @@ object ChannelMatchingHelper {
                     return 1000
                 }
 
-                // 2. Exact full team name (e.g. "south carolina gamecocks" == "south carolina gamecocks")
+                // 2. Exact full team name (e.g. "kansas city chiefs" == "kansas city chiefs")
                 if (tFull.isNotBlank() && sClean == tFull) {
                     return 800
                 }
+                if (tDisplay.isNotBlank() && sClean == tDisplay) {
+                    return 800
+                }
 
-                // 3. Exact display/school name or alias (disambiguated: "georgia" will NOT match "georgia tech")
+                // 3. Exact display/school/pro name or alias
                 if (tDisplay.isNotBlank() && matchesSchoolPhrase(sClean, tDisplay)) {
                     return 600
                 }
-                for (alias in schoolNames) {
+                for (alias in candidateNames) {
                     if (matchesSchoolPhrase(sClean, alias)) {
                         return 550
                     }
@@ -1898,8 +2206,9 @@ object ChannelMatchingHelper {
                     return 450
                 }
 
-                // 5. Exact 3+ letter team abbreviation match
-                if (tAbbr.length >= 3 && sAbbr == tAbbr) {
+                // 5. Exact abbreviation match (allow 2-letter ESPN codes like KC/SF/GB/GS/NO/SA inside strict pro league)
+                val minAbbrLen = if (isProLeague) 2 else 3
+                if (tAbbr.length >= minAbbrLen && sAbbr == tAbbr) {
                     return 300
                 }
 
